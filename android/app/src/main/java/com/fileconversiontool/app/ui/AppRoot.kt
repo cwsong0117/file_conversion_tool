@@ -1,0 +1,135 @@
+package com.fileconversiontool.app.ui
+
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.fileconversiontool.app.AppViewModel
+import com.fileconversiontool.app.IdSide
+import com.fileconversiontool.app.Screen
+import com.fileconversiontool.app.core.Output
+import com.fileconversiontool.app.core.SavedFile
+
+@Composable
+fun AppRoot(vm: AppViewModel) {
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+
+    val open: (SavedFile) -> Unit = { file ->
+        try {
+            context.startActivity(Output.openIntent(file))
+        } catch (_: ActivityNotFoundException) {
+            vm.message("No app on this phone can open ${file.name}")
+        } catch (_: SecurityException) {
+            vm.message("${file.name} is no longer available")
+            vm.forgetRecent(file)
+        }
+    }
+    val share: (List<SavedFile>) -> Unit = { files -> if (files.isNotEmpty()) context.startActivity(Output.shareIntent(files)) }
+
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) vm.addUris(uris)
+    }
+    val pickPhotosForPdf = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) vm.startImagesToPdf(uris)
+    }
+
+    var editing by remember { mutableStateOf<IdSide?>(null) }
+    var photoSide by remember { mutableStateOf<IdSide?>(null) }
+    val pickIdPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val side = photoSide
+        if (uri != null && side != null) vm.setIdFromPhoto(side, uri) { editing = side }
+    }
+    val scanBoth = rememberDocumentScanner(
+        pageLimit = 2, wantPdf = false,
+        onResult = { pages, _ ->
+            pages.getOrNull(0)?.let { vm.setIdFromScan(vm.front, it) }
+            pages.getOrNull(1)?.let { vm.setIdFromScan(vm.back, it) }
+            if (pages.size == 1) vm.message("Only one side was scanned. Use \"Camera\" on the back to add the other side.")
+        },
+        onError = vm::message,
+    )
+    var scanSide by remember { mutableStateOf<IdSide?>(null) }
+    val scanOne = rememberDocumentScanner(
+        pageLimit = 1, wantPdf = false,
+        onResult = { pages, _ -> scanSide?.let { side -> pages.firstOrNull()?.let { vm.setIdFromScan(side, it) } } },
+        onError = vm::message,
+    )
+    val scanDocument = rememberDocumentScanner(
+        pageLimit = 0, wantPdf = true,
+        onResult = { _, pdf -> if (pdf != null) vm.saveScannedPdf(pdf) else vm.message("The scan did not produce a PDF") },
+        onError = vm::message,
+    )
+
+    BackHandler(enabled = vm.screen != Screen.HOME) { vm.screen = Screen.HOME }
+
+    Box(Modifier.fillMaxSize()) {
+        when (vm.screen) {
+            Screen.HOME -> HomeScreen(
+                vm = vm,
+                onConvert = { vm.screen = Screen.CONVERT },
+                onIdCard = { vm.screen = Screen.IDCARD },
+                onScanDocument = scanDocument,
+                onPhotosToPdf = { pickPhotosForPdf.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onSettings = { vm.screen = Screen.SETTINGS },
+                onOpen = open,
+                onShare = { share(listOf(it)) },
+            )
+            Screen.CONVERT -> ConvertScreen(
+                vm = vm,
+                onBack = { vm.screen = Screen.HOME },
+                onAddFiles = { pickFiles.launch(arrayOf("*/*")) },
+                onOpen = open,
+                onShare = share,
+            )
+            Screen.IDCARD -> IdCardScreen(
+                vm = vm,
+                onBack = { vm.screen = Screen.HOME },
+                onScanBoth = scanBoth,
+                onScanSide = { side -> scanSide = side; scanOne() },
+                onPickPhoto = { side ->
+                    photoSide = side
+                    pickIdPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onEditCorners = { side -> editing = side },
+                onOpen = open,
+                onShare = { share(listOf(it)) },
+            )
+            Screen.SETTINGS -> SettingsScreen(vm = vm, onBack = { vm.screen = Screen.HOME })
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+    }
+
+    editing?.let { side ->
+        val original = side.original
+        if (original == null) {
+            editing = null
+        } else {
+            CornerEditorDialog(
+                bitmap = original,
+                initial = side.quad,
+                onDone = { quad -> vm.applyCorners(side, quad); editing = null },
+                onWholePicture = { vm.useWholePicture(side); editing = null },
+                onDismiss = { editing = null },
+            )
+        }
+    }
+}

@@ -1,0 +1,47 @@
+File Conversion Tool - third-party components
+=============================================
+
+This application is built from the open-source components listed below. Each keeps its
+own license. If you redistribute this application (for example, share the installer with
+other people or use it commercially), you must comply with these licenses. In particular:
+
+  * PyMuPDF / MuPDF and EbookLib are licensed under the GNU AGPL v3 (PyMuPDF is also
+    available under a commercial license from Artifex).
+  * The bundled FFmpeg build (via imageio-ffmpeg) is licensed under the GNU GPL v3.
+  * Qt / PySide6 and py7zr are licensed under the GNU LGPL.
+
+Personal use on your own computer is not restricted by these licenses.
+
+Component                 Version     License
+------------------------  ----------  -----------------------------------------------
+Python                    3.12        PSF License
+PySide6 / Qt 6            6.12        LGPL-3.0 (or GPL-2.0/GPL-3.0)
+Pillow                    13.0        MIT-CMU (HPND)
+pillow-heif (libheif)     1.8         BSD-3-Clause (libheif: LGPL-3.0)
+PyMuPDF (MuPDF)           2.1         GNU AGPL-3.0 or Artifex commercial license
+pdf2docx                  0.5.13      MIT
+OpenCV (headless)         5.1         Apache-2.0
+NumPy                     2.5         BSD-3-Clause and others
+FFmpeg (imageio-ffmpeg)   9.0         GNU GPL-3.0 (FFmpeg build), BSD-2-Clause (wrapper)
+python-docx               1.2         MIT
+python-pptx               1.0         MIT
+openpyxl                  3.1         MIT
+xlrd                      2.0         BSD
+mammoth                   1.13        BSD-2-Clause
+Python-Markdown           3.11        BSD-3-Clause
+markdownify               1.2         MIT
+Beautiful Soup 4          4.15        MIT
+lxml (libxml2, libxslt)   6.1         BSD-3-Clause (libxml2/libxslt: MIT)
+PyYAML                    6.0         MIT
+py7zr and helpers         1.1         LGPL-2.1-or-later
+fontTools                 4.68        MIT
+Brotli                    1.2         MIT
+pywin32                   312         PSF License
+psutil                    7.2         BSD-3-Clause
+EbookLib                  0.21        GNU AGPL-3.0-or-later
+striprtf                  0.0.35      BSD-3-Clause
+odfpy                     1.4         Apache-2.0 / GPL / LGPL (tri-licensed)
+defusedxml                0.7         PSF License
+Fire                      0.7         Apache-2.0
+
+Full license texts are available from each project's website or package distribution.

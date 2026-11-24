@@ -1,0 +1,6 @@
+Sample text file
+
+Hello, world! Ünïcödé text — 你好 — ¡Hola! 1 < 2 & 3 > 2.
+Second line	with tab.
+
+Last paragraph.

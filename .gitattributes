@@ -1,0 +1,10 @@
+# Normalise line endings; keep scripts that must have a fixed ending, and never touch binaries.
+* text=auto
+android/gradlew text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.ico binary
+*.bmp binary
+*.jar binary
+*.jks binary
+*.apk binary

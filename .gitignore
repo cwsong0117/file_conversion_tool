@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+build_*.log
+tests/samples/
+tests/_*/
+tests/matrix_*.json
+
+# editors / tools
+.pytest_cache/
+*.egg-info/
+.idea/
+.vscode/
+
+# the one-off build log written next to the sources
+build_full.log

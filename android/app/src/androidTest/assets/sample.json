@@ -1,0 +1,28 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Alice",
+      "tags": [
+        "a",
+        "b"
+      ],
+      "address": {
+        "city": "Paris",
+        "zip": "75001"
+      },
+      "active": true
+    },
+    {
+      "id": 2,
+      "name": "Bob",
+      "tags": [],
+      "address": {
+        "city": "Berlin",
+        "zip": "10115"
+      },
+      "active": false,
+      "score": 9.5
+    }
+  ]
+}
