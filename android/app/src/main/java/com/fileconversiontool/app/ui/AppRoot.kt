@@ -1,7 +1,11 @@
 package com.fileconversiontool.app.ui
 
 import android.content.ActivityNotFoundException
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fileconversiontool.app.pdfedit.PdfEditorScreen
+import com.fileconversiontool.app.pdfedit.PdfEditorViewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.fileconversiontool.app.AppViewModel
 import com.fileconversiontool.app.IdSide
 import com.fileconversiontool.app.Screen
+import com.fileconversiontool.app.core.DocumentImport
 import com.fileconversiontool.app.core.Output
 import com.fileconversiontool.app.core.SavedFile
 
@@ -51,6 +56,14 @@ fun AppRoot(vm: AppViewModel) {
     val pickPhotosForPdf = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         if (uris.isNotEmpty()) vm.startImagesToPdf(uris)
     }
+
+    // the PDF editor keeps its own state (the same instance MainActivity uses for "Open with")
+    val pdfEditor: PdfEditorViewModel = viewModel()
+    val editPdf: (Uri) -> Unit = { uri ->
+        pdfEditor.open(uri)
+        vm.screen = Screen.PDF_EDITOR
+    }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) editPdf(uri) }
 
     var editing by remember { mutableStateOf<IdSide?>(null) }
     var photoSide by remember { mutableStateOf<IdSide?>(null) }
@@ -92,6 +105,15 @@ fun AppRoot(vm: AppViewModel) {
                 onSettings = { vm.screen = Screen.SETTINGS },
                 onOpen = open,
                 onShare = { share(listOf(it)) },
+                onEditPdf = { pickPdf.launch(DocumentImport.OPENABLE) },
+                onEdit = { file -> editPdf(file.uri) },
+            )
+            Screen.PDF_EDITOR -> PdfEditorScreen(
+                vm = pdfEditor,
+                onClose = { vm.screen = Screen.HOME },
+                onOpen = open,
+                onShare = { share(listOf(it)) },
+                onSaved = vm::addRecent,
             )
             Screen.CONVERT -> ConvertScreen(
                 vm = vm,

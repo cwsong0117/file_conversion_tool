@@ -44,7 +44,7 @@ object DataConvert {
         val field = StringBuilder()
         var quoted = false
         var i = 0
-        val s = text.removePrefix("﻿")
+        val s = text.removePrefix("\uFEFF")
         while (i < s.length) {
             val ch = s[i]
             if (quoted) {
@@ -140,7 +140,7 @@ object DataConvert {
 
     fun jsonToCsv(text: String, bom: Boolean = true): String {
         val root = try {
-            JSONTokener(text.trim().removePrefix("﻿")).nextValue()
+            JSONTokener(text.trim().removePrefix("\uFEFF")).nextValue()
         } catch (e: Exception) {
             throw ConversionException("The JSON file is not valid: ${e.message}")
         }
@@ -158,7 +158,7 @@ object DataConvert {
         flat.forEach { header.addAll(it.keys) }
         if (header.isEmpty()) throw ConversionException("The JSON file does not contain any data.")
         val sb = StringBuilder()
-        if (bom) sb.append('﻿')
+        if (bom) sb.append('\uFEFF')
         sb.append(header.joinToString(",") { quote(it) }).append("\r\n")
         for (rec in flat) sb.append(header.joinToString(",") { quote(rec[it] ?: "") }).append("\r\n")
         return sb.toString()

@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fileconversiontool.app.idcard.CardDetector
 import com.fileconversiontool.app.idcard.IdCard
 import com.fileconversiontool.app.idcard.Perspective
+import com.fileconversiontool.app.idcard.Watermark
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +21,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
+import kotlin.math.hypot
 
 @RunWith(AndroidJUnit4::class)
 class IdCardInstrumentedTest {
@@ -229,5 +232,149 @@ class IdCardInstrumentedTest {
         val r = Perspective.rotate(landscape, 90)
         assertEquals(638 to 1011, r.width to r.height)
         assertEquals(landscape.width to landscape.height, Perspective.rotate(landscape, 360).let { it.width to it.height })
+    }
+
+    // ------------------------------------------------------------------ watermark
+    private fun paleCard() = card(1011, 638, top = Color.rgb(222, 232, 246), body = Color.rgb(246, 247, 250))
+    private val mark = Watermark.Spec("For rental application only · 25 Nov 2026", "normal", "red")
+
+    private fun copyOf(b: Bitmap) = b.copy(Bitmap.Config.ARGB_8888, true)
+
+    private fun differs(p: Int, q: Int, tol: Int = 12) =
+        abs(Color.red(p) - Color.red(q)) > tol || abs(Color.green(p) - Color.green(q)) > tol || abs(Color.blue(p) - Color.blue(q)) > tol
+
+    /** Share of the pixels inside [r] that differ clearly between two same-sized pictures. */
+    private fun changedShare(a: Bitmap, b: Bitmap, r: Rect = Rect(0, 0, a.width, a.height)): Float {
+        var changed = 0
+        for (y in r.top until r.bottom) for (x in r.left until r.right) if (differs(a.getPixel(x, y), b.getPixel(x, y))) changed++
+        return changed.toFloat() / (r.width() * r.height())
+    }
+
+    private fun meanDiff(a: Bitmap, b: Bitmap): Double {
+        var sum = 0L
+        for (y in 0 until a.height) for (x in 0 until a.width) {
+            val p = a.getPixel(x, y)
+            val q = b.getPixel(x, y)
+            sum += abs(Color.red(p) - Color.red(q)) + abs(Color.green(p) - Color.green(q)) + abs(Color.blue(p) - Color.blue(q))
+        }
+        return sum.toDouble() / (a.width * a.height)
+    }
+
+    /** The card rectangles of a default page, in pixels. */
+    private fun cardRects(cards: List<Bitmap>, pxPerMm: Float): List<Rect> =
+        IdCard.plan(cards, IdCard.Options()).second.map {
+            Rect((it.x * pxPerMm).toInt(), (it.y * pxPerMm).toInt(), ((it.x + it.w) * pxPerMm).toInt(), ((it.y + it.h) * pxPerMm).toInt())
+        }
+
+    private fun assertMarkedOnlyOnTheCards(plain: Bitmap, marked: Bitmap, rects: List<Rect>) {
+        for ((i, r) in rects.withIndex()) {
+            val inner = Rect(r.left + 4, r.top + 4, r.right - 4, r.bottom - 4)
+            val share = changedShare(plain, marked, inner)
+            assertTrue("card $i: the mark must be visible but leave the card readable, share was $share", share in 0.03f..0.40f)
+            val mx = inner.centerX()
+            val my = inner.centerY()
+            val quarters = listOf(Rect(inner.left, inner.top, mx, my), Rect(mx, inner.top, inner.right, my), Rect(inner.left, my, mx, inner.bottom), Rect(mx, my, inner.right, inner.bottom))
+            for ((q, area) in quarters.withIndex()) {
+                assertTrue("card $i quarter $q must carry the mark, so cropping a piece does not remove it", changedShare(plain, marked, area) > 0.01f)
+            }
+        }
+        val first = rects.first()
+        val last = rects.last()
+        val blank = mapOf(
+            "top margin" to Rect(0, 0, plain.width, first.top - 3),
+            "left margin" to Rect(0, 0, first.left - 3, plain.height),
+            "gap between the cards" to Rect(0, first.bottom + 3, plain.width, last.top - 3),
+            "bottom margin" to Rect(0, last.bottom + 3, plain.width, plain.height),
+        )
+        for ((name, area) in blank) assertEquals("$name must stay clean", 0f, changedShare(plain, marked, area), 0f)
+    }
+
+    @Test fun watermarkIsPrintedOverBothCardsAndNotOnTheBlankPage() {
+        val cards = listOf(paleCard(), paleCard())
+        val plain = IdCard.renderPage(cards, IdCard.Options(), dpi = 100)
+        val marked = IdCard.renderPage(cards, IdCard.Options(watermark = mark), dpi = 100)
+        assertEquals(plain.width to plain.height, marked.width to marked.height)
+        assertMarkedOnlyOnTheCards(plain, marked, cardRects(cards, 100 / 25.4f))
+    }
+
+    @Test fun watermarkIsInsideTheSavedPdfToo() {
+        val cards = listOf(paleCard(), paleCard())
+        fun render(o: IdCard.Options): Bitmap {
+            val file = File(ctx.cacheDir, "wm_test.pdf")
+            FileOutputStream(file).use { IdCard.writePdf(cards, o, it) }
+            val page = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { r ->
+                    r.openPage(0).use { p ->
+                        Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888).also {
+                            it.eraseColor(Color.WHITE)
+                            p.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
+            }
+            file.delete()
+            return page
+        }
+        val plain = render(IdCard.Options())
+        val marked = render(IdCard.Options(watermark = mark))
+        assertMarkedOnlyOnTheCards(plain, marked, cardRects(cards, 72f / 25.4f))
+    }
+
+    @Test fun strengthAndColorFollowTheChoices() {
+        val base = paleCard()
+        fun marked(strength: String, color: String) = copyOf(base).also { Watermark.apply(it, Watermark.Spec(mark.label, strength, color)) }
+        val light = meanDiff(base, marked("light", "red"))
+        val normal = meanDiff(base, marked("normal", "red"))
+        val strong = meanDiff(base, marked("strong", "red"))
+        assertTrue("light $light < normal $normal < strong $strong", light > 0 && light < normal && normal < strong)
+
+        // on the pixels the mark changed, how much did (red - blue) move?
+        fun lean(color: String): Double {
+            val b = marked("strong", color)
+            var n = 0
+            var sum = 0L
+            for (y in 0 until b.height) for (x in 0 until b.width) {
+                val p = base.getPixel(x, y)
+                val q = b.getPixel(x, y)
+                if (differs(p, q)) {
+                    n++
+                    sum += (Color.red(q) - Color.blue(q)) - (Color.red(p) - Color.blue(p))
+                }
+            }
+            return if (n == 0) 0.0 else sum.toDouble() / n
+        }
+        assertTrue("red mark leans red, was ${lean("red")}", lean("red") > 30)
+        assertTrue("blue mark leans blue, was ${lean("blue")}", lean("blue") < -30)
+        assertTrue("gray mark stays neutral, was ${lean("gray")}", abs(lean("gray")) < 10)
+    }
+
+    @Test fun shortAndLongTextsBothFitAndBlankTextPrintsNothing() {
+        val base = paleCard()
+        for (label in listOf("COPY", "OK · 5 Jan 2026", "x".repeat(60), "身份证复印件仅供租房使用 · 25 Nov 2026")) {
+            val m = copyOf(base).also { Watermark.apply(it, Watermark.Spec(label, "normal", "red")) }
+            val share = changedShare(base, m)
+            assertTrue("'$label' changed $share of the card", share in 0.01f..0.5f)
+        }
+        val blank = copyOf(base).also { Watermark.apply(it, Watermark.Spec("   ")) }
+        assertEquals(0f, changedShare(base, blank), 0f)
+    }
+
+    @Test fun markStaysInsideTheRoundedCorners() {
+        val region = 200
+        fun outsideHits(cornerRadius: Float): Int {
+            val b = Bitmap.createBitmap(1011, 638, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) }
+            Watermark.apply(b, Watermark.Spec("COPY", "strong", "red"), cornerRadius)
+            var hits = 0
+            for (dy in 0 until region) for (dx in 0 until region) {
+                // the part of the corner square that lies outside a 200 px rounded corner (arc centre at region, region)
+                if (hypot((region - dx).toDouble(), (region - dy).toDouble()) <= region + 1.5) continue
+                for ((x, y) in listOf(dx to dy, b.width - 1 - dx to dy, dx to b.height - 1 - dy, b.width - 1 - dx to b.height - 1 - dy)) {
+                    if (b.getPixel(x, y) != Color.WHITE) hits++
+                }
+            }
+            return hits
+        }
+        assertTrue("without rounding the mark reaches the corners (control)", outsideHits(0f) > 0)
+        assertEquals("with a rounded corner nothing is printed outside it", 0, outsideHits(200f))
     }
 }

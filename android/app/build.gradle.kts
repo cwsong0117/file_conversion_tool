@@ -21,8 +21,8 @@ android {
         applicationId = "com.fileconversiontool.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 5
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -88,6 +88,9 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // PDF editor: load / annotate / stamp / save PDFs (Apache-2.0). Pages are shown by Android's own PdfRenderer.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
     // Camera document / ID scanning with automatic edge detection (runs inside Google Play services)
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
 
@@ -104,4 +107,9 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:core:1.7.0")
+    // Compose UI tests: real touch gestures (pinch zoom, page swipes, dragging objects) on the editor's page view
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0") // older Espresso fails on Android 16+
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

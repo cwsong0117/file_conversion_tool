@@ -98,8 +98,8 @@ fun FeatureCard(icon: ImageVector, title: String, subtitle: String, modifier: Mo
         Column(Modifier.padding(16.dp)) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (highlight) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primaryContainer,
-                contentColor = if (highlight) Color.White else MaterialTheme.colorScheme.primary,
+                color = if (highlight) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (highlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
             ) {
                 Icon(icon, contentDescription = null, modifier = Modifier.padding(10.dp).size(24.dp))
             }
@@ -109,7 +109,8 @@ fun FeatureCard(icon: ImageVector, title: String, subtitle: String, modifier: Mo
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (highlight) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                // onPrimary is white on the light theme and dark on the dark theme's pale purple
+                color = if (highlight) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

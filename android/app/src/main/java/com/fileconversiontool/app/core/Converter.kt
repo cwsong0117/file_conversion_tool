@@ -2,6 +2,8 @@ package com.fileconversiontool.app.core
 
 import android.content.Context
 import android.net.Uri
+import com.fileconversiontool.app.pdfedit.ExportType
+import com.fileconversiontool.app.pdfedit.PdfExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,16 +29,54 @@ object Converter {
                 progress(0.6f)
                 listOf(Output.save(context, name, out.mime) { os -> ImageOps.encode(bmp, target, settings.quality, os) }).also { bmp.recycle() }
             }
-            kind == Kind.PDF -> withContext(Dispatchers.IO) { PdfTools.pdfToImages(context, input, target, settings, progress) }
+            kind == Kind.PDF && (target == "jpg" || target == "png") -> withContext(Dispatchers.IO) { PdfTools.pdfToImages(context, input, target, settings, progress) }
+            kind == Kind.PDF -> withContext(Dispatchers.IO) {
+                val type = when (target) {
+                    "docx" -> ExportType.WORD
+                    "xlsx" -> ExportType.EXCEL
+                    else -> ExportType.TEXT
+                }
+                withLocalCopy(context, input) { file -> PdfExport.export(context, file, input.baseName, type, settings, progress) }
+            }
             src == "txt" -> withContext(Dispatchers.IO) {
                 val text = PdfTools.readText(readBytes(context, input.uri))
                 listOf(Output.save(context, name, out.mime) { os -> PdfTools.textToPdf(text, settings.pdfPageSize.let { if (it == "fit") "a4" else it }, os) })
             }
-            src == "docx" -> withContext(Dispatchers.IO) {
+            src == "docx" && target == "txt" -> withContext(Dispatchers.IO) {
                 val text = context.contentResolver.openInputStream(input.uri)?.use { DocxText.extract(it) }
                     ?: throw ConversionException("The document could not be opened.")
                 if (text.isBlank()) throw ConversionException("The document does not contain any text.")
                 listOf(Output.save(context, name, out.mime) { os -> os.write(text.toByteArray(Charsets.UTF_8)) })
+            }
+            src == "pptx" && target == "txt" -> withContext(Dispatchers.IO) {
+                val slides = withLocalCopy(context, input) { OfficeFiles.readPptx(it) }
+                val text = slides.mapIndexed { i, lines -> "Slide ${i + 1}\n" + lines.joinToString("\n") }.joinToString("\n\n") + "\n"
+                listOf(Output.save(context, name, out.mime) { os -> os.write(text.toByteArray(Charsets.UTF_8)) })
+            }
+            src == "xlsx" && target == "csv" -> withContext(Dispatchers.IO) {
+                val sheets = withLocalCopy(context, input) { OfficeFiles.readXlsx(it) }.filter { s -> s.rows.any { it.isNotEmpty() } }
+                if (sheets.isEmpty()) throw ConversionException("The spreadsheet is empty.")
+                sheets.map { sheet ->
+                    val fileName = if (sheets.size == 1) name else "${input.baseName}_${Output.sanitize(sheet.name)}.csv"
+                    Output.save(context, fileName, out.mime, if (sheets.size == 1) null else "${input.baseName}_csv") { os ->
+                        os.write(OfficeFiles.csv(sheet.rows).toByteArray(Charsets.UTF_8))
+                    }
+                }
+            }
+            src == "csv" && target == "xlsx" -> withContext(Dispatchers.IO) {
+                val rows = DataConvert.parseCsv(PdfTools.readText(readBytes(context, input.uri)))
+                listOf(Output.save(context, name, out.mime) { os -> OfficeFiles.writeXlsx(listOf(OfficeFiles.Sheet(input.baseName, rows)), os) })
+            }
+            (src == "docx" || src == "xlsx" || src == "pptx" || src == "csv") && target == "pdf" -> withContext(Dispatchers.IO) {
+                withLocalCopy(context, input) { file ->
+                    val pdf = File(context.cacheDir, "convert_${System.nanoTime()}.pdf")
+                    try {
+                        DocumentImport.toPdf(context, file, input, pdf, settings)
+                        listOf(Output.saveFile(context, pdf, name, out.mime))
+                    } finally {
+                        pdf.delete()
+                    }
+                }
             }
             src == "csv" -> withContext(Dispatchers.IO) {
                 val json = DataConvert.csvToJson(PdfTools.readText(readBytes(context, input.uri)))
@@ -72,6 +112,18 @@ object Converter {
             return withContext(Dispatchers.IO) { listOf(Output.saveFile(context, tmp, name, Formats[target].mime)) }
         } finally {
             tmp.delete()
+        }
+    }
+
+    /** Some readers need a real file: copy the input into the cache for the duration of [use]. */
+    private fun <T> withLocalCopy(context: Context, input: InputFile, use: (File) -> T): T {
+        val copy = File.createTempFile("source", ".tmp", context.cacheDir) // the prefix needs 3 characters or more
+        try {
+            context.contentResolver.openInputStream(input.uri)?.use { i -> copy.outputStream().use { i.copyTo(it) } }
+                ?: throw ConversionException("The file could not be opened.")
+            return use(copy)
+        } finally {
+            copy.delete()
         }
     }
 

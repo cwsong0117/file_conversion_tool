@@ -19,8 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Card
@@ -53,6 +55,8 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onOpen: (SavedFile) -> Unit,
     onShare: (SavedFile) -> Unit,
+    onEditPdf: () -> Unit,
+    onEdit: (SavedFile) -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -98,6 +102,12 @@ fun HomeScreen(
                 FeatureCard(Icons.Filled.PictureAsPdf, "Photos to PDF", "Combine several pictures into one PDF", Modifier.fillMaxWidth(), onClick = onPhotosToPdf)
             }
             item {
+                FeatureCard(
+                    Icons.Filled.EditNote, "Edit a PDF", "Edit text, pages and forms, sign and redact. Also opens Word, Excel and pictures",
+                    Modifier.fillMaxWidth(), onClick = onEditPdf,
+                )
+            }
+            item {
                 Spacer(Modifier.height(4.dp))
                 Text("Recent files", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
@@ -110,13 +120,13 @@ fun HomeScreen(
                     )
                 }
             }
-            items(vm.recents, key = { it.uri.toString() }) { file -> RecentRow(file, onOpen, onShare) }
+            items(vm.recents, key = { it.uri.toString() }) { file -> RecentRow(file, onOpen, onShare, onEdit) }
         }
     }
 }
 
 @Composable
-private fun RecentRow(file: SavedFile, onOpen: (SavedFile) -> Unit, onShare: (SavedFile) -> Unit) {
+private fun RecentRow(file: SavedFile, onOpen: (SavedFile) -> Unit, onShare: (SavedFile) -> Unit, onEdit: (SavedFile) -> Unit) {
     Card(
         onClick = { onOpen(file) },
         shape = RoundedCornerShape(14.dp),
@@ -134,6 +144,9 @@ private fun RecentRow(file: SavedFile, onOpen: (SavedFile) -> Unit, onShare: (Sa
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (file.mime == "application/pdf") {
+                IconButton(onClick = { onEdit(file) }) { Icon(Icons.Outlined.Edit, contentDescription = "Edit PDF") }
             }
             IconButton(onClick = { onShare(file) }) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
         }

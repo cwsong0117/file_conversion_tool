@@ -1,5 +1,8 @@
 package com.fileconversiontool.app.ui
 
+import android.app.UiModeManager
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -7,6 +10,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.fileconversiontool.app.core.ThemeChoice
 
 val Indigo = Color(0xFF4F46E5)
 val Violet = Color(0xFF8B5CF6)
@@ -65,10 +69,24 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun AppTheme(content: @Composable () -> Unit) {
+fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (dark) DarkColors else LightColors,
         typography = Typography(),
         content = content,
     )
+}
+
+/**
+ * Android 12 and later: also give the choice to the system, so the launch screen, window background and system
+ * dialogs use it from the first frame. The app's screens follow the setting on every Android version without this.
+ */
+fun syncNightMode(context: Context, choice: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val mode = when (choice) {
+        ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+        ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+        else -> UiModeManager.MODE_NIGHT_AUTO // for one app this removes the override: follow the phone again
+    }
+    context.getSystemService(UiModeManager::class.java)?.setApplicationNightMode(mode)
 }

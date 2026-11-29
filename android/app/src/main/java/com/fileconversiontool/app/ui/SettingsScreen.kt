@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.fileconversiontool.app.AppViewModel
 import com.fileconversiontool.app.BuildConfig
 import com.fileconversiontool.app.core.Output
+import com.fileconversiontool.app.core.ThemeChoice
 import kotlin.math.roundToInt
 
 @Composable
@@ -60,6 +61,18 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Section("Appearance") {
+                Choice(
+                    "Theme",
+                    listOf(ThemeChoice.SYSTEM to "System", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark"),
+                    s.theme,
+                ) { vm.updateSettings(vm.settings.copy(theme = it)) }
+                Text(
+                    "System follows your phone's dark theme setting.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Section("Pictures") {
                 Text("Quality: ${quality.roundToInt()}%", style = MaterialTheme.typography.bodyLarge)
                 Slider(

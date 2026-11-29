@@ -29,7 +29,9 @@ object Formats {
         Fmt("pdf", "PDF document", Kind.PDF, listOf("pdf"), "application/pdf"),
         Fmt("txt", "Text file", Kind.DOCUMENT, listOf("txt", "text", "log", "md"), "text/plain"),
         Fmt("docx", "Word document", Kind.DOCUMENT, listOf("docx"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-        Fmt("csv", "CSV table", Kind.DATA, listOf("csv"), "text/csv"),
+        Fmt("xlsx", "Excel workbook", Kind.DOCUMENT, listOf("xlsx", "xlsm"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        Fmt("pptx", "PowerPoint presentation", Kind.DOCUMENT, listOf("pptx"), "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        Fmt("csv", "CSV table", Kind.DATA, listOf("csv", "tsv"), "text/csv"),
         Fmt("json", "JSON data", Kind.DATA, listOf("json"), "application/json"),
         Fmt("mp4", "MP4 video", Kind.VIDEO, listOf("mp4", "m4v"), "video/mp4"),
         Fmt("mov", "QuickTime video", Kind.VIDEO, listOf("mov"), "video/quicktime"),
@@ -59,6 +61,9 @@ object Formats {
         "audio/x-wav" to "wav", "audio/ogg" to "ogg", "audio/opus" to "opus", "audio/flac" to "flac",
         "audio/x-flac" to "flac", "audio/amr" to "amr", "audio/3gpp" to "amr",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",
+        "text/tab-separated-values" to "csv",
     )
 
     operator fun get(key: String): Fmt = byKey.getValue(key)
@@ -75,9 +80,13 @@ object Formats {
         val fmt = find(src) ?: return emptyList()
         val list = when (fmt.kind) {
             Kind.IMAGE -> listOf("jpg", "png", "webp", "pdf")
-            Kind.PDF -> listOf("jpg", "png")
-            Kind.DOCUMENT -> if (fmt.key == "docx") listOf("txt") else listOf("pdf")
-            Kind.DATA -> if (fmt.key == "csv") listOf("json") else listOf("csv")
+            Kind.PDF -> listOf("jpg", "png", "docx", "xlsx", "txt")
+            Kind.DOCUMENT -> when (fmt.key) {
+                "docx", "pptx" -> listOf("pdf", "txt")
+                "xlsx" -> listOf("pdf", "csv")
+                else -> listOf("pdf")
+            }
+            Kind.DATA -> if (fmt.key == "csv") listOf("json", "xlsx", "pdf") else listOf("csv")
             Kind.VIDEO -> listOf("mp4", "m4a", "wav")
             Kind.AUDIO -> listOf("m4a", "wav")
         }

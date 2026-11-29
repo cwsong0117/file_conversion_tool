@@ -28,7 +28,13 @@ object IdCard {
     private const val GAP = 10f
     private const val MM_PER_PT = 25.4f / 72f
 
-    data class Options(val page: String = "a4", val size: String = "actual", val rounded: Boolean = true, val border: Boolean = true)
+    data class Options(
+        val page: String = "a4",
+        val size: String = "actual",
+        val rounded: Boolean = true,
+        val border: Boolean = true,
+        val watermark: Watermark.Spec? = null,   // printed over each card picture (not on the blank page)
+    )
 
     data class Placement(val card: Bitmap, val x: Float, val y: Float, val w: Float, val h: Float, val radius: Float)
 
@@ -69,7 +75,7 @@ object IdCard {
         return (pw to ph) to placements
     }
 
-    private fun rounded(card: Bitmap, w: Int, h: Int, radius: Float): Bitmap {
+    private fun rounded(card: Bitmap, w: Int, h: Int, radius: Float, watermark: Watermark.Spec? = null): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(Color.WHITE)
@@ -77,6 +83,7 @@ object IdCard {
         val matrix = Matrix().apply { setScale(w.toFloat() / card.width, h.toFloat() / card.height) }
         paint.shader = BitmapShader(card, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
         canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, paint)
+        if (watermark != null) Watermark.apply(out, watermark, radius)
         return out
     }
 
@@ -98,7 +105,7 @@ object IdCard {
             val r = p.radius * px
             val x = p.x * px
             val y = p.y * px
-            canvas.drawBitmap(rounded(p.card, w, h, r), x, y, null)
+            canvas.drawBitmap(rounded(p.card, w, h, r, o.watermark), x, y, null)
             if (o.border) canvas.drawRoundRect(RectF(x, y, x + w, y + h), r, r, border)
         }
         return page
@@ -111,7 +118,7 @@ object IdCard {
             val targetW = (p.w / 25.4f * 300f * 2f).roundToInt()   // up to 600 dpi when the photo has that much detail
             val w = min(p.card.width, targetW).coerceAtLeast(1)
             val h = (w * p.h / p.w).roundToInt().coerceAtLeast(1)
-            val bmp = rounded(p.card, w, h, p.radius * w / p.w)
+            val bmp = rounded(p.card, w, h, p.radius * w / p.w, o.watermark)
             JpegPdfWriter.Picture(ImageOps.jpegBytes(bmp, 92), p.x / MM_PER_PT, p.y / MM_PER_PT, p.w / MM_PER_PT, p.h / MM_PER_PT)
         }
         val outlines = if (o.border) placements.map {

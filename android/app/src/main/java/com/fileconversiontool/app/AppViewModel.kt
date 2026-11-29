@@ -24,6 +24,8 @@ import com.fileconversiontool.app.core.SettingsStore
 import com.fileconversiontool.app.idcard.CardDetector
 import com.fileconversiontool.app.idcard.IdCard
 import com.fileconversiontool.app.idcard.Perspective
+import com.fileconversiontool.app.idcard.Watermark
+import com.fileconversiontool.app.ui.syncNightMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Screen { HOME, CONVERT, IDCARD, SETTINGS }
+enum class Screen { HOME, CONVERT, IDCARD, SETTINGS, PDF_EDITOR }
 enum class Status { READY, WAITING, RUNNING, DONE, FAILED, CANCELLED, UNSUPPORTED }
 
 class ConvertItem(val input: InputFile, val id: Long) {
@@ -92,9 +94,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSettings(s: AppSettings) {
-        val idChanged = s.idPage != settings.idPage || s.idCardSize != settings.idCardSize
+        val old = settings
+        val idChanged = s.idPage != old.idPage || s.idCardSize != old.idCardSize || s.wmEnabled != old.wmEnabled ||
+            s.wmText != old.wmText || s.wmDate != old.wmDate || s.wmStrength != old.wmStrength || s.wmColor != old.wmColor
         settings = s
         SettingsStore.save(context, s)
+        if (s.theme != old.theme) syncNightMode(context, s.theme)
         if (idChanged) refreshIdPreview()
     }
 
@@ -221,6 +226,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ------------------------------------------------------------------ recent files
+    /** A file saved elsewhere in the app (the PDF editor). */
+    fun addRecent(file: SavedFile) = addRecents(listOf(file))
+
     private fun addRecents(files: List<SavedFile>) {
         files.forEach { f -> recents.removeAll { it.uri == f.uri } }
         recents.addAll(0, files.take(30))
@@ -272,7 +280,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ------------------------------------------------------------------ ID card
-    fun idOptions() = IdCard.Options(page = settings.idPage, size = settings.idCardSize)
+    /** What to print over the card pictures, or null when the watermark is off (or has nothing to print). */
+    private fun idWatermark(): Watermark.Spec? =
+        if (settings.wmEnabled) Watermark.spec(settings.wmText, settings.wmDate, settings.wmStrength, settings.wmColor) else null
+
+    /** The watermark is switched on but there is nothing to print: saving would give an unmarked copy by mistake. */
+    val watermarkEmpty: Boolean get() = settings.wmEnabled && idWatermark() == null
+
+    fun idOptions() = IdCard.Options(page = settings.idPage, size = settings.idCardSize, watermark = idWatermark())
 
     fun setIdFromScan(side: IdSide, uri: Uri) = processSide(side) {
         val bmp = ImageOps.decode(context, uri, 12_000_000L)
@@ -350,7 +365,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         previewJob = viewModelScope.launch {
             delay(60)
             val cards = listOfNotNull(front.card, back.card)
-            idPreview = if (cards.isEmpty()) null else withContext(Dispatchers.Default) { IdCard.renderPage(cards, idOptions(), 50) }
+            idPreview = if (cards.isEmpty()) null else withContext(Dispatchers.Default) { IdCard.renderPage(cards, idOptions(), 90) }
         }
     }
 

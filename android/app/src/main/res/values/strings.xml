@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">File Converter</string>
     <string name="share_label">Convert with File Converter</string>
+    <string name="edit_label">Edit PDF (File Converter)</string>
 </resources>

@@ -78,7 +78,7 @@ object PdfTools {
             pfd to null
         } catch (_: Exception) {
             pfd.close()
-            val tmp = File.createTempFile("in", ".pdf", context.cacheDir)
+            val tmp = File.createTempFile("source", ".pdf", context.cacheDir)
             context.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY) to tmp
         }

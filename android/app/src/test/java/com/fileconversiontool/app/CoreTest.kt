@@ -6,6 +6,7 @@ import com.fileconversiontool.app.core.Formats
 import com.fileconversiontool.app.core.JpegPdfWriter
 import com.fileconversiontool.app.core.MediaConvert
 import com.fileconversiontool.app.core.jpegInfo
+import com.fileconversiontool.app.idcard.Watermark
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -17,6 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.util.Calendar
+import java.util.GregorianCalendar
 
 class FormatsTest {
     @Test fun detectsByExtensionThenMime() {
@@ -31,7 +34,12 @@ class FormatsTest {
     @Test fun offersSensibleTargets() {
         val jpg = Formats.outputs("jpg")
         assertTrue("pdf" in jpg && "png" in jpg && "jpg" !in jpg)
-        assertEquals(listOf("jpg", "png"), Formats.outputs("pdf"))
+        assertEquals(listOf("jpg", "png", "docx", "xlsx", "txt"), Formats.outputs("pdf"))
+        assertEquals(listOf("pdf", "txt"), Formats.outputs("docx"))
+        assertEquals(listOf("pdf", "csv"), Formats.outputs("xlsx"))
+        assertEquals("json", Formats.defaultTarget("csv"))
+        assertEquals("xlsx", Formats.detect("Book1.XLSM", null))
+        assertEquals("csv", Formats.detect("data.tsv", null))
         assertTrue("m4a" in Formats.outputs("mp4"))
         assertTrue(Formats.outputs("rar").isEmpty())
         assertEquals("pdf", Formats.defaultTarget("jpg"))
@@ -51,7 +59,7 @@ class DataConvertTest {
     }
 
     @Test fun handlesWindowsLineEndingsAndBom() {
-        val rows = DataConvert.parseCsv("﻿id,name\r\n1,Zoë\r\n2,\"Ana\"\r\n")
+        val rows = DataConvert.parseCsv("\uFEFFid,name\r\n1,Zoë\r\n2,\"Ana\"\r\n")
         assertEquals(listOf(listOf("id", "name"), listOf("1", "Zoë"), listOf("2", "Ana")), rows)
     }
 
@@ -90,8 +98,8 @@ class DataConvertTest {
     }
 
     @Test fun jsonToCsvStartsWithBomForExcel() {
-        assertTrue(DataConvert.jsonToCsv("[{\"a\":1}]").startsWith("﻿"))
-        assertFalse(DataConvert.jsonToCsv("[{\"a\":1}]", bom = false).startsWith("﻿"))
+        assertTrue(DataConvert.jsonToCsv("[{\"a\":1}]").startsWith("\uFEFF"))
+        assertFalse(DataConvert.jsonToCsv("[{\"a\":1}]", bom = false).startsWith("\uFEFF"))
     }
 
     @Test fun invalidInputGivesFriendlyErrors() {
@@ -202,6 +210,37 @@ class WavHeaderTest {
         assertEquals(36 + 176_400, le32(4))
         assertEquals(44100, le32(24)); assertEquals(44100 * 2 * 2, le32(28)); assertEquals(176_400, le32(40))
         assertArrayEquals(byteArrayOf(1, 0, 2, 0), h.copyOfRange(20, 24)) // PCM, 2 channels
+    }
+}
+
+class WatermarkTest {
+    @Test fun labelJoinsTheTextAndTheDate() {
+        assertEquals("For rental only · 25 Nov 2026", Watermark.label("  For   rental\tonly ", "25 Nov 2026"))
+        assertEquals("25 Nov 2026", Watermark.label("   ", "25 Nov 2026"))
+        assertEquals("For rental only", Watermark.label("For rental only", null))
+        assertEquals("For rental only", Watermark.label("For rental only", "  "))
+        assertEquals("", Watermark.label("  ", null))
+    }
+
+    @Test fun longTextIsCutToTheLimit() {
+        assertEquals(Watermark.MAX_TEXT, Watermark.label("x".repeat(200), null).length)
+    }
+
+    @Test fun theDateIsWrittenInEnglishWhateverThePhoneLanguage() {
+        assertEquals("5 Nov 2026", Watermark.dateLabel(GregorianCalendar(2026, Calendar.NOVEMBER, 5, 12, 0).time))
+        assertEquals("31 Jan 2026", Watermark.dateLabel(GregorianCalendar(2026, Calendar.JANUARY, 31, 23, 59).time))
+    }
+
+    @Test fun nothingToPrintMeansNoWatermark() {
+        assertNull(Watermark.spec("", false, "normal", "red"))
+        assertNull(Watermark.spec("   ", false, "normal", "red"))
+        val onlyDate = Watermark.spec("", true, "light", "blue", GregorianCalendar(2026, Calendar.JANUARY, 31, 9, 0).time)
+        assertEquals(Watermark.Spec("31 Jan 2026", "light", "blue"), onlyDate)
+    }
+
+    @Test fun suggestionsFitTheTextLimit() {
+        assertTrue(Watermark.SUGGESTIONS.isNotEmpty())
+        assertTrue(Watermark.SUGGESTIONS.all { it.length <= Watermark.MAX_TEXT && Watermark.label(it, null) == it })
     }
 }
 

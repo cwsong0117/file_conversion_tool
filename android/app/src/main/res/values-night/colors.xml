@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- same dark background as the app screens, so nothing flashes white while the app starts -->
+    <color name="window_background">#FF0E1116</color>
+</resources>

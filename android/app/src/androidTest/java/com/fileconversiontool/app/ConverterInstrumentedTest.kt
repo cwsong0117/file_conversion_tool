@@ -16,6 +16,7 @@ import com.fileconversiontool.app.core.AppSettings
 import com.fileconversiontool.app.core.ConversionException
 import com.fileconversiontool.app.core.Converter
 import com.fileconversiontool.app.core.InputFile
+import com.fileconversiontool.app.core.OfficeFiles
 import com.fileconversiontool.app.core.Output
 import com.fileconversiontool.app.core.SavedFile
 import kotlinx.coroutines.runBlocking
@@ -84,6 +85,62 @@ class ConverterInstrumentedTest {
                 }
             }
         }
+
+    private fun pdfText(f: SavedFile): String {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+        return com.tom_roush.pdfbox.pdmodel.PDDocument.load(bytes(f)).use { com.tom_roush.pdfbox.text.PDFTextStripper().getText(it) }
+    }
+
+    private fun localCopy(f: SavedFile): File = File(ctx.cacheDir, "shared/${System.nanoTime()}_${f.name}").apply {
+        parentFile?.mkdirs()
+        writeBytes(bytes(f))
+    }
+
+    private fun zipOf(vararg parts: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            for ((name, xml) in parts) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write(xml.toByteArray())
+                zip.closeEntry()
+            }
+        }
+    }.toByteArray()
+
+    @Test
+    fun officeFilesAndPdfsConvertBothWays() {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+        // a spreadsheet to PDF and CSV
+        val xlsx = ByteArrayOutputStream().also {
+            OfficeFiles.writeXlsx(listOf(OfficeFiles.Sheet("Prices", listOf(listOf("Fruit", "Price"), listOf("Mango", "3.50")))), it)
+        }.toByteArray()
+        val sheetPdf = convert(generated("prices.xlsx", xlsx), "pdf").single()
+        assertTrue("Mango" in pdfText(sheetPdf))
+        val csv = String(bytes(convert(generated("prices.xlsx", xlsx), "csv").single()))
+        assertTrue(csv, "Mango,3.50" in csv)
+        // CSV to Excel and PDF
+        val table = "name,amount\nAli,\"1,200.00\"\n".toByteArray()
+        assertEquals(listOf("Ali", "1,200.00"), OfficeFiles.readXlsx(localCopy(convert(generated("table.csv", table), "xlsx").single()))[0].rows[1])
+        assertTrue("Ali" in pdfText(convert(generated("table.csv", table), "pdf").single()))
+        // Word to PDF and text, and that PDF back to Word, Excel and text
+        val docx = ByteArrayOutputStream().also {
+            OfficeFiles.writeDocx(listOf(listOf(OfficeFiles.Block.Paragraph(listOf(OfficeFiles.Run("Hello from Word"))))), it)
+        }.toByteArray()
+        val wordPdf = convert(generated("letter.docx", docx), "pdf").single()
+        assertTrue("Hello from Word" in pdfText(wordPdf))
+        assertTrue("Hello from Word" in String(bytes(convert(generated("letter.docx", docx), "txt").single())))
+        val pdfAgain = generated("again.pdf", bytes(wordPdf))
+        assertTrue(OfficeFiles.readDocx(localCopy(convert(pdfAgain, "docx").single())).any { it is OfficeFiles.Block.Paragraph && "Hello from Word" in it.text })
+        assertEquals("Hello from Word", OfficeFiles.readXlsx(localCopy(convert(pdfAgain, "xlsx").single()))[0].rows[0][0])
+        assertTrue("Hello from Word" in String(bytes(convert(pdfAgain, "txt").single())))
+        // PowerPoint to PDF and text
+        val pptx = zipOf(
+            "ppt/presentation.xml" to """<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>""",
+            "ppt/_rels/presentation.xml.rels" to """<Relationships><Relationship Id="rId2" Target="slides/slide1.xml"/></Relationships>""",
+            "ppt/slides/slide1.xml" to """<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Quarterly plan</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>""",
+        )
+        assertTrue("Quarterly plan" in pdfText(convert(generated("deck.pptx", pptx), "pdf").single()))
+        assertTrue("Quarterly plan" in String(bytes(convert(generated("deck.pptx", pptx), "txt").single())))
+    }
 
     private fun nonWhiteShare(b: Bitmap): Double {
         var n = 0

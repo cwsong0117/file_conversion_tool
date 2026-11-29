@@ -96,7 +96,7 @@ fun ConvertScreen(
                             Button(
                                 onClick = vm::cancel,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                             ) { Text("Cancel") }
                         } else {
                             Button(onClick = vm::start, enabled = ready > 0, modifier = Modifier.weight(1f)) {
