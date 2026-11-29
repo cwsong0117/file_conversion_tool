@@ -8,13 +8,16 @@ back on the bottom half. Output: PDF, JPG or PNG.
 
 from __future__ import annotations
 
+import datetime
+import functools
 import io
 import logging
 import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 from ..core.errors import ConversionError
 
@@ -49,6 +52,15 @@ class CardSide:
 
 
 @dataclass
+class Watermark:
+    """Text printed diagonally and repeatedly across each card picture (see :func:`apply_watermark`)."""
+
+    label: str                  # the words, e.g. "For rental application only · 25 Nov 2026"
+    strength: str = "normal"    # light | normal | strong
+    color: str = "red"          # red | gray | blue
+
+
+@dataclass
 class IdCardLayout:
     page_size: str = "a4"       # a4 | letter
     card_size: str = "actual"   # actual (85.6 x 54 mm) | large (fills half a page)
@@ -56,6 +68,7 @@ class IdCardLayout:
     rounded: bool = True        # round the card corners like a real card
     border: bool = True         # thin grey outline around each card
     dpi: int = 300              # resolution of JPG/PNG output
+    watermark: Watermark | None = None   # printed over each card picture (not on the blank page)
     extra: dict = field(default_factory=dict)
 
 
@@ -392,6 +405,132 @@ def _rounded(img: Image.Image, radius_px: int) -> Image.Image:
     return out
 
 
+# ---------------------------------------------------------------------------
+# watermark
+# ---------------------------------------------------------------------------
+# A visible mark across each card picture so a soft copy that was sent to someone can't simply be reused for
+# something else. It is drawn into the pixels (PDF and picture output alike), so opening the saved file can't
+# switch it off. The Android app draws the same mark the same way.
+WATERMARK_MAX_TEXT = 60
+WATERMARK_SUGGESTIONS = (
+    "For verification only",
+    "For rental application only",
+    "For job application only",
+    "For bank use only",
+)
+WATERMARK_STRENGTHS = ("light", "normal", "strong")
+WATERMARK_COLORS = ("red", "gray", "blue")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_WM_ALPHA = {"light": 60, "normal": 95, "strong": 140}                  # out of 255
+_WM_RGB = {"red": (200, 25, 35), "gray": (55, 55, 62), "blue": (18, 62, 175)}
+
+
+def date_label(day: datetime.date | None = None) -> str:
+    """'25 Nov 2026' - English month names whatever the Windows language is."""
+    day = day or datetime.date.today()
+    return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
+
+
+def watermark_label(text: str, date: str | None = None) -> str:
+    """The words printed on the copy: the text, then the date."""
+    parts = [" ".join((text or "").split())[:WATERMARK_MAX_TEXT].strip(), (date or "").strip()]
+    return " · ".join(p for p in parts if p)
+
+
+def make_watermark(text: str, add_date: bool = True, strength: str = "normal", color: str = "red",
+                   today: datetime.date | None = None) -> Watermark | None:
+    """What to print, or None when there is nothing to print."""
+    label = watermark_label(text, date_label(today) if add_date else None)
+    if not label:
+        return None
+    return Watermark(label, strength if strength in _WM_ALPHA else "normal", color if color in _WM_RGB else "red")
+
+
+@functools.lru_cache(maxsize=32)
+def _watermark_font(size: int, script: str):
+    fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    names = {
+        "hangul": ("malgunbd.ttf", "msyhbd.ttc"),
+        "kana": ("YuGothB.ttc", "msyhbd.ttc"),
+        "cjk": ("msyhbd.ttc", "YuGothB.ttc", "malgunbd.ttf", "simhei.ttf"),
+    }.get(script, ()) + ("segoeuib.ttf", "arialbd.ttf", "verdanab.ttf")
+    for name in names:
+        try:
+            return ImageFont.truetype(str(fonts / name), size)
+        except OSError:
+            continue
+    for name in ("DejaVuSans-Bold.ttf", "arialbd.ttf"):  # other systems
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
+
+
+def _script_of(label: str) -> str:
+    if any("\uac00" <= ch <= "\ud7af" or "\u1100" <= ch <= "\u11ff" for ch in label):
+        return "hangul"
+    if any("\u3040" <= ch <= "\u30ff" for ch in label):
+        return "kana"
+    if any(ord(ch) >= 0x2E80 for ch in label):
+        return "cjk"
+    return "latin"
+
+
+def apply_watermark(card: Image.Image, wm: Watermark, radius_px: int = 0) -> Image.Image:
+    """The card picture with the watermark printed across it, inside the rounded corners.
+
+    Sizes are relative to the picture (one line spans about 60 % of its width), so a card looks the same in the
+    live preview, on the page and in the PDF. Text with a light outline is drawn at -30 degrees, repeated in
+    staggered rows, so cropping a piece of the card does not remove the mark.
+    """
+    label = (wm.label or "").strip()
+    if not label:
+        return card
+    w, h = card.size
+    script = _script_of(label)
+    per_unit = _watermark_font(100, script).getlength(label) / 100.0
+    size = round(min(max(0.6 * w / per_unit, 0.03 * w), 0.10 * w))
+    size = max(size, 6)
+    font = _watermark_font(size, script)
+    step_x = font.getlength(label) + size * 2.0
+    step_y = size * 3.2
+    side = int(math.ceil(math.hypot(w, h))) + 4          # big enough to cover the card after rotating
+    centre = side / 2.0
+    fill_mask = Image.new("L", (side, side), 0)
+    halo_mask = Image.new("L", (side, side), 0)
+    fill_draw = ImageDraw.Draw(fill_mask)
+    halo_draw = ImageDraw.Draw(halo_mask)
+    halo = max(1, round(size * 0.08))
+    y = centre % step_y - step_y
+    while y < side + size:
+        row = round((y - centre) / step_y)
+        x = (centre - font.getlength(label) / 2.0) % step_x - step_x - (step_x / 2.0 if row % 2 else 0.0)
+        while x < side:
+            halo_draw.text((x, y), label, font=font, fill=255, anchor="ls", stroke_width=halo, stroke_fill=255)
+            fill_draw.text((x, y), label, font=font, fill=255, anchor="ls")
+            x += step_x
+        y += step_y
+    left, top = (side - w) // 2, (side - h) // 2
+    box = (left, top, left + w, top + h)
+    fill_mask = fill_mask.rotate(30, resample=Image.Resampling.BICUBIC).crop(box)
+    halo_mask = halo_mask.rotate(30, resample=Image.Resampling.BICUBIC).crop(box)
+    clip = None
+    if radius_px > 0:
+        clip = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(clip).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius_px, fill=255)
+
+    def faded(mask: Image.Image, alpha: int) -> Image.Image:
+        mask = mask.point(lambda v: v * alpha // 255)
+        return ImageChops.multiply(mask, clip) if clip is not None else mask
+
+    alpha = _WM_ALPHA.get(wm.strength, _WM_ALPHA["normal"])
+    out = card.convert("RGB").copy()
+    out.paste((255, 255, 255), mask=faded(halo_mask, alpha * 3 // 4))      # light outline first, for dark areas
+    out.paste(_WM_RGB.get(wm.color, _WM_RGB["red"]), mask=faded(fill_mask, alpha))
+    return out
+
+
 def render_page_image(front: Image.Image, back: Image.Image | None, layout: IdCardLayout, dpi: int | None = None) -> Image.Image:
     """The composed page as a picture (also used for the live preview)."""
     dpi = dpi or layout.dpi
@@ -404,6 +543,8 @@ def render_page_image(front: Image.Image, back: Image.Image | None, layout: IdCa
         card = pl.image.resize(size, Image.Resampling.LANCZOS)
         radius = round(pl.radius_mm * px)
         card = _rounded(card, radius)
+        if layout.watermark is not None:
+            card = apply_watermark(card, layout.watermark, radius)
         x, y = round(pl.x_mm * px), round(pl.y_mm * px)
         page.paste(card, (x, y))
         if layout.border:
@@ -426,6 +567,8 @@ def write_pdf(front: Image.Image, back: Image.Image | None, layout: IdCardLayout
                 card = card.resize((target_w * 2, max(1, round(card.height * target_w * 2 / card.width))), Image.Resampling.LANCZOS)
             radius_px = round(pl.radius_mm * card.width / pl.w_mm)
             card = _rounded(card, radius_px)
+            if layout.watermark is not None:
+                card = apply_watermark(card, layout.watermark, radius_px)
             buf = io.BytesIO()
             card.save(buf, "JPEG", quality=92, optimize=True, dpi=(300, 300))
             rect = pymupdf.Rect(pl.x_mm / MM_PER_PT, pl.y_mm / MM_PER_PT, (pl.x_mm + pl.w_mm) / MM_PER_PT, (pl.y_mm + pl.h_mm) / MM_PER_PT)

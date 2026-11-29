@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import subprocess
 import tempfile
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (
     QApplication,
@@ -30,11 +32,18 @@ from PySide6.QtWidgets import (
 )
 
 from ..converters.idcard import (
+    WATERMARK_COLORS,
+    WATERMARK_MAX_TEXT,
+    WATERMARK_STRENGTHS,
+    WATERMARK_SUGGESTIONS,
     CardSide,
     IdCardLayout,
     Quad,
+    Watermark,
+    apply_watermark,
     detect_card_quad,
     load_picture,
+    make_watermark,
     render_page_image,
     rotate_card,
     save_page,
@@ -42,7 +51,7 @@ from ..converters.idcard import (
     straighten,
 )
 from ..core.errors import ConversionError
-from ..core.paths import unique_path
+from ..core.paths import data_dir, unique_path
 from .icons import glyph_icon
 from .theme import colors, repolish
 
@@ -204,6 +213,164 @@ class CornerEditor(QDialog):
 
 
 # ---------------------------------------------------------------------------
+# watermark
+# ---------------------------------------------------------------------------
+@dataclass
+class WatermarkPrefs:
+    """What to print across the cards; remembered between sessions (idcard.json in the app data folder)."""
+
+    enabled: bool = False
+    text: str = WATERMARK_SUGGESTIONS[0]
+    add_date: bool = True
+    strength: str = "normal"
+    color: str = "red"
+
+    def spec(self) -> Watermark | None:
+        return make_watermark(self.text, self.add_date, self.strength, self.color) if self.enabled else None
+
+    def missing_text(self) -> bool:
+        """Switched on, but there is nothing to print (no text and no date)."""
+        return self.enabled and make_watermark(self.text, self.add_date, self.strength, self.color) is None
+
+    @classmethod
+    def load(cls) -> "WatermarkPrefs":
+        base = cls()
+        try:
+            raw = json.loads((data_dir() / "idcard.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return base
+        if not isinstance(raw, dict):
+            return base
+        known = asdict(base)
+        prefs = cls(**{k: v for k, v in raw.items() if k in known and isinstance(v, type(known[k]))})
+        prefs.text = prefs.text[:WATERMARK_MAX_TEXT]
+        if prefs.strength not in WATERMARK_STRENGTHS:
+            prefs.strength = "normal"
+        if prefs.color not in WATERMARK_COLORS:
+            prefs.color = "red"
+        return prefs
+
+    def save(self) -> None:
+        path = data_dir() / "idcard.json"
+        tmp = path.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+            tmp.replace(path)
+        except OSError:
+            pass
+
+
+def _sample_card() -> Image.Image:
+    """A generic card for the watermark preview while no picture has been added yet."""
+    card = Image.new("RGB", (856, 540), (232, 240, 252))
+    d = ImageDraw.Draw(card)
+    d.rectangle([0, 0, 856, 90], fill=(40, 100, 175))
+    d.rectangle([40, 130, 250, 420], fill=(170, 170, 175), outline=(80, 80, 80), width=3)
+    d.ellipse([90, 170, 200, 290], fill=(220, 200, 180))
+    for i in range(4):
+        d.rectangle([290, 150 + i * 60, 640 - i * 45, 172 + i * 60], fill=(125, 135, 155))
+    return card
+
+
+class WatermarkDialog(QDialog):
+    """Choose the watermark text, strength and color, with a live look at the result."""
+
+    def __init__(self, prefs: WatermarkPrefs, sample: Image.Image | None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Watermark")
+        self.sample = (sample or _sample_card()).convert("RGB")
+        self.sample.thumbnail((440, 280), Image.Resampling.LANCZOS)
+
+        intro = QLabel(
+            "Print a line of text across both card pictures, so this soft copy can't be reused for anything else. "
+            "The text becomes part of the pictures, so it can't be switched off later by opening the PDF."
+        )
+        intro.setObjectName("FileMeta")
+        intro.setWordWrap(True)
+
+        self.text = QComboBox()
+        self.text.setEditable(True)
+        self.text.setInsertPolicy(QComboBox.NoInsert)
+        self.text.addItems(list(WATERMARK_SUGGESTIONS))
+        self.text.setCurrentText(prefs.text)
+        self.text.lineEdit().setMaxLength(WATERMARK_MAX_TEXT)
+        self.text.lineEdit().setPlaceholderText("Text to print, e.g. For rental application only")
+        self.add_date = QCheckBox("Add today's date")
+        self.add_date.setChecked(prefs.add_date)
+        self.strength = QComboBox()
+        for key, label in (("light", "Light"), ("normal", "Normal"), ("strong", "Strong")):
+            self.strength.addItem(label, key)
+        self.strength.setCurrentIndex(max(0, self.strength.findData(prefs.strength)))
+        self.color = QComboBox()
+        for key, label in (("red", "Red"), ("gray", "Gray"), ("blue", "Blue")):
+            self.color.addItem(label, key)
+        self.color.setCurrentIndex(max(0, self.color.findData(prefs.color)))
+
+        self.preview = QLabel()
+        self.preview.setObjectName("PagePreview")
+        self.preview.setFixedSize(460, 300)
+        self.preview.setAlignment(Qt.AlignCenter)
+        self.warning = QLabel("")
+        self.warning.setObjectName("FileMeta")
+        self.warning.setWordWrap(True)
+        self.ok = QPushButton("OK")
+        self.ok.setObjectName("Primary")
+        self.ok.clicked.connect(self.accept)
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+
+        form = QGridLayout()
+        form.setHorizontalSpacing(10)
+        form.setVerticalSpacing(8)
+        form.addWidget(QLabel("Text"), 0, 0)
+        form.addWidget(self.text, 0, 1, 1, 3)
+        form.addWidget(self.add_date, 1, 1, 1, 3)
+        form.addWidget(QLabel("Strength"), 2, 0)
+        form.addWidget(self.strength, 2, 1)
+        form.addWidget(QLabel("Color"), 2, 2)
+        form.addWidget(self.color, 2, 3)
+        form.setColumnStretch(1, 1)
+        form.setColumnStretch(3, 1)
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.warning, 1)
+        buttons.addWidget(cancel)
+        buttons.addWidget(self.ok)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 14)
+        layout.setSpacing(12)
+        layout.addWidget(intro)
+        layout.addLayout(form)
+        layout.addWidget(self.preview, 0, Qt.AlignHCenter)
+        layout.addLayout(buttons)
+
+        self.text.editTextChanged.connect(self._update)
+        self.add_date.toggled.connect(self._update)
+        self.strength.currentIndexChanged.connect(self._update)
+        self.color.currentIndexChanged.connect(self._update)
+        self._update()
+
+    def result_prefs(self) -> WatermarkPrefs:
+        return WatermarkPrefs(
+            enabled=True,
+            text=self.text.currentText(),
+            add_date=self.add_date.isChecked(),
+            strength=self.strength.currentData(),
+            color=self.color.currentData(),
+        )
+
+    def _update(self, *_args) -> None:
+        spec = self.result_prefs().spec()
+        picture = self.sample
+        if spec is not None:
+            picture = apply_watermark(picture, spec, 0)
+            self.warning.setText("")
+        else:
+            self.warning.setText("Type the text to print, or turn on the date.")
+        self.ok.setEnabled(spec is not None)
+        self.preview.setPixmap(to_pixmap(picture).scaled(self.preview.width() - 8, self.preview.height() - 8, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+
+# ---------------------------------------------------------------------------
 # one side of the card
 # ---------------------------------------------------------------------------
 class CardSlot(QFrame):
@@ -220,6 +387,7 @@ class CardSlot(QFrame):
         self.base: Image.Image | None = None   # straightened card before extra rotation
         self.card: Image.Image | None = None
         self.auto_crop = True
+        self.watermark = None   # callable returning the Watermark to show on the picture (set by the dialog)
 
         heading = QLabel(title)
         heading.setObjectName("SectionTitle")
@@ -348,10 +516,21 @@ class CardSlot(QFrame):
             self.preview.setText("Drop a photo or scan here\nor use the buttons below")
             self.preview.setProperty("filled", False)
         else:
-            pm = to_pixmap(self.card).scaled(self.preview.width() - 12, self.preview.height() - 12, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            box = (self.preview.width() - 12, self.preview.height() - 12)
+            shown = self.card
+            mark = self.watermark() if self.watermark else None
+            if mark is not None:   # show the picture the way it will be saved
+                shown = self.card.convert("RGB")
+                shown.thumbnail(box, Image.Resampling.LANCZOS)
+                shown = apply_watermark(shown, mark, 0)
+            pm = to_pixmap(shown).scaled(box[0], box[1], Qt.KeepAspectRatio, Qt.SmoothTransformation)
             self.preview.setPixmap(pm)
             self.preview.setProperty("filled", True)
         repolish(self.preview)
+
+    def refresh(self) -> None:
+        """Redraw the picture, e.g. after the watermark changed."""
+        self._show()
 
     def rotate(self, delta: int) -> None:
         if self.side is None or self.base is None:
@@ -437,10 +616,12 @@ class IdCardDialog(QDialog):
         intro.setObjectName("FileMeta")
         intro.setWordWrap(True)
 
+        self.wm = WatermarkPrefs.load()
         self.front = CardSlot("Front")
         self.back = CardSlot("Back")
         for slot in (self.front, self.back):
             slot.changed.connect(self.schedule_preview)
+            slot.watermark = self.watermark_spec
 
         self.page_preview = QLabel()
         self.page_preview.setObjectName("PagePreview")
@@ -491,10 +672,26 @@ class IdCardDialog(QDialog):
         right.addLayout(options)
         right.addStretch(1)
 
+        self.wm_check = QCheckBox("Add a watermark")
+        self.wm_check.setChecked(self.wm.enabled)
+        self.wm_check.setToolTip("Print a line of text across both pictures, so this copy can't be reused for anything else")
+        self.wm_check.toggled.connect(self._wm_toggled)
+        self.wm_btn = QPushButton("Customize…")
+        self.wm_btn.clicked.connect(self.edit_watermark)
+        self.wm_summary = QLabel("")
+        self.wm_summary.setObjectName("FileMeta")
+        wm_row = QHBoxLayout()
+        wm_row.setContentsMargins(4, 0, 4, 0)
+        wm_row.setSpacing(10)
+        wm_row.addWidget(self.wm_check)
+        wm_row.addWidget(self.wm_btn)
+        wm_row.addWidget(self.wm_summary, 1)
+
         left = QVBoxLayout()
         left.setSpacing(12)
         left.addWidget(self.front)
         left.addWidget(self.back)
+        left.addLayout(wm_row)
         left.addStretch(1)
 
         body = QHBoxLayout()
@@ -524,6 +721,7 @@ class IdCardDialog(QDialog):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.update_preview)
+        self._wm_changed()
         self.update_preview()
         self.resize(940, 640)
         self.last_saved: Path | None = None
@@ -537,7 +735,43 @@ class IdCardDialog(QDialog):
             rounded=self.rounded.isChecked(),
             border=self.border.isChecked(),
             dpi=dpi or 300,
+            watermark=self.wm.spec(),
         )
+
+    # -- watermark ----------------------------------------------------------------
+    def watermark_spec(self) -> Watermark | None:
+        return self.wm.spec()
+
+    def _wm_toggled(self, on: bool) -> None:
+        self.wm.enabled = on
+        self._wm_changed()
+
+    def _wm_changed(self) -> None:
+        spec = self.wm.spec()
+        if self.wm.missing_text():
+            self.wm_summary.setText("Nothing to print – open Customize…")
+        elif spec is not None:
+            self.wm_summary.setText(QFontMetrics(self.wm_summary.font()).elidedText(f"“{spec.label}”", Qt.ElideRight, 330))
+        else:
+            self.wm_summary.setText("")
+        for slot in (self.front, self.back):
+            slot.refresh()
+        self.schedule_preview()
+
+    def edit_watermark(self) -> None:
+        sample = next((s.card for s in (self.front, self.back) if s.card is not None), None)
+        dialog = WatermarkDialog(self.wm, sample, self)
+        if dialog.exec():
+            self.wm = dialog.result_prefs()          # choosing the options switches the watermark on
+            self.wm_check.blockSignals(True)
+            self.wm_check.setChecked(True)
+            self.wm_check.blockSignals(False)
+            self._wm_changed()
+            self.wm.save()
+
+    def done(self, result: int) -> None:
+        self.wm.save()
+        super().done(result)
 
     def cards(self) -> tuple[Image.Image | None, Image.Image | None]:
         cards = [s.card for s in (self.front, self.back) if s.card is not None]
@@ -554,7 +788,8 @@ class IdCardDialog(QDialog):
 
     def update_preview(self) -> None:
         first, second = self.cards()
-        self.save_btn.setEnabled(first is not None)
+        missing = self.wm.missing_text()
+        self.save_btn.setEnabled(first is not None and not missing)
         if first is None:
             page = Image.new("RGB", (210, 297), (255, 255, 255))
             pm = to_pixmap(page).scaled(self.page_preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
@@ -562,10 +797,13 @@ class IdCardDialog(QDialog):
             self.note.setText("Add a picture of the front (and back) of the card to begin.")
             return
         layout = self.layout_options()
-        page = render_page_image(first, second, layout, dpi=48)
+        page = render_page_image(first, second, layout, dpi=96 if layout.watermark else 48)
         pm = to_pixmap(page).scaled(self.page_preview.width() - 2, self.page_preview.height() - 2, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self.page_preview.setPixmap(pm)
-        self.note.setText("" if second is not None else "Only one side added – add the other side for a front-and-back copy.")
+        if missing:
+            self.note.setText("The watermark has nothing to print – open Customize…, or switch it off.")
+        else:
+            self.note.setText("" if second is not None else "Only one side added – add the other side for a front-and-back copy.")
 
     # -- saving -------------------------------------------------------------------
     def default_path(self) -> Path:
@@ -576,7 +814,7 @@ class IdCardDialog(QDialog):
 
     def save(self, path: Path | None = None) -> Path | None:
         first, second = self.cards()
-        if first is None:
+        if first is None or self.wm.missing_text():   # never save an unmarked copy by mistake
             return None
         fmt = self.output.currentData()
         interactive = path is None
@@ -596,6 +834,7 @@ class IdCardDialog(QDialog):
             QMessageBox.warning(self, "ID card copy", f"The page could not be saved:\n{exc}")
             return None
         self.last_saved = path
+        self.wm.save()
         log.info("ID card page saved to %s", path)
         if interactive:
             self._saved_message(path)

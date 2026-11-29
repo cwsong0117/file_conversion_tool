@@ -17,10 +17,19 @@ sys.path.insert(0, str(ROOT))
 from fileconverter.converters.idcard import (  # noqa: E402
     ID1_H_MM,
     ID1_W_MM,
+    WATERMARK_MAX_TEXT,
     CardSide,
     IdCardLayout,
+    Watermark,
+    apply_watermark,
+    date_label,
     detect_card_quad,
     make_id_page,
+    make_watermark,
+    plan_page,
+    render_page_image,
+    watermark_label,
+    write_pdf,
 )
 
 
@@ -146,3 +155,155 @@ def test_random_tilts_are_found():
         quad = detect_card_quad(photo_of(card, corners, seed=i))
         found += quad is not None and close(quad, corners, 15)
     assert found == 12, f"only {found}/12 tilted cards detected"
+
+
+# ---------------------------------------------------------------------------
+# watermark
+# ---------------------------------------------------------------------------
+def test_watermark_label_joins_text_and_date():
+    assert watermark_label("  For   rental\tonly ", "25 Nov 2026") == "For rental only · 25 Nov 2026"
+    assert watermark_label("   ", "25 Nov 2026") == "25 Nov 2026"
+    assert watermark_label("For rental only", None) == "For rental only"
+    assert watermark_label("For rental only", "  ") == "For rental only"
+    assert watermark_label("  ", None) == ""
+    assert len(watermark_label("x" * 200)) == WATERMARK_MAX_TEXT
+
+
+def test_watermark_date_is_english_and_nothing_to_print_gives_none():
+    import datetime
+
+    assert date_label(datetime.date(2026, 11, 5)) == "5 Nov 2026"
+    assert date_label(datetime.date(2026, 1, 31)) == "31 Jan 2026"
+    assert make_watermark("", add_date=False) is None
+    assert make_watermark("   ", add_date=False) is None
+    assert make_watermark("", add_date=True, today=datetime.date(2026, 1, 31)).label == "31 Jan 2026"
+    wm = make_watermark("x", strength="bogus", color="pink")
+    assert (wm.strength, wm.color) == ("normal", "red")   # unknown choices fall back to the defaults
+
+
+def _pale_card(w=1011, h=638):
+    return draw_card("front", w, h)
+
+
+def _changed_share(a: np.ndarray, b: np.ndarray, tol: int = 12) -> float:
+    return float((np.abs(a.astype(int) - b.astype(int)).max(axis=2) > tol).mean())
+
+
+def _card_boxes(front, back, layout, dpi):
+    px = dpi / 25.4
+    _, places = plan_page(front, back, layout)
+    return [(round(p.x_mm * px), round(p.y_mm * px), round((p.x_mm + p.w_mm) * px), round((p.y_mm + p.h_mm) * px)) for p in places]
+
+
+def _assert_marked_only_on_cards(plain: np.ndarray, marked: np.ndarray, boxes):
+    for i, (x0, y0, x1, y1) in enumerate(boxes):
+        inner_plain, inner_marked = plain[y0 + 4:y1 - 4, x0 + 4:x1 - 4], marked[y0 + 4:y1 - 4, x0 + 4:x1 - 4]
+        share = _changed_share(inner_plain, inner_marked)
+        assert 0.03 <= share <= 0.40, f"card {i}: the mark must be visible but leave the card readable (share {share:.3f})"
+        h, w = inner_plain.shape[:2]
+        for qy in (slice(0, h // 2), slice(h // 2, h)):
+            for qx in (slice(0, w // 2), slice(w // 2, w)):
+                assert _changed_share(inner_plain[qy, qx], inner_marked[qy, qx]) > 0.01, f"card {i}: every quarter must carry the mark"
+    height, width = plain.shape[:2]
+    clean = {
+        "top margin": (slice(0, boxes[0][1] - 3), slice(0, width)),
+        "left margin": (slice(0, height), slice(0, boxes[0][0] - 3)),
+        "gap between the cards": (slice(boxes[0][3] + 3, boxes[-1][1] - 3), slice(0, width)),
+        "bottom margin": (slice(boxes[-1][3] + 3, height), slice(0, width)),
+    }
+    for name, area in clean.items():
+        assert _changed_share(plain[area], marked[area]) == 0.0, f"{name} must stay clean"
+
+
+def test_watermark_is_printed_over_both_cards_and_not_on_the_blank_page():
+    front, back = _pale_card(), draw_card("back", 1011, 638)
+    wm = make_watermark("For rental application only", True)
+    plain_layout = IdCardLayout(output="png", dpi=100)
+    plain = np.asarray(render_page_image(front, back, plain_layout))
+    marked = np.asarray(render_page_image(front, back, IdCardLayout(output="png", dpi=100, watermark=wm)))
+    assert plain.shape == marked.shape
+    _assert_marked_only_on_cards(plain, marked, _card_boxes(front, back, plain_layout, 100))
+
+
+def test_watermark_is_inside_the_saved_pdf_too(tmp_path):
+    import pymupdf
+
+    front, back = _pale_card(), draw_card("back", 1011, 638)
+    wm = make_watermark("For rental application only", True)
+    shots = []
+    for name, layout in (("plain", IdCardLayout()), ("marked", IdCardLayout(watermark=wm))):
+        dst = write_pdf(front, back, layout, tmp_path / f"{name}.pdf")
+        with pymupdf.open(str(dst)) as doc:
+            assert len(doc[0].get_image_info()) == 2   # still two card pictures: the mark lives inside them
+            pix = doc[0].get_pixmap(dpi=72)
+            shots.append(np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3].copy())
+    _assert_marked_only_on_cards(shots[0], shots[1], _card_boxes(front, back, IdCardLayout(), 72))
+
+
+def test_watermark_strength_and_color_follow_the_choices():
+    base = np.asarray(_pale_card().convert("RGB")).astype(int)
+
+    def marked(strength, color):
+        return np.asarray(apply_watermark(_pale_card(), Watermark("For verification only · 25 Nov 2026", strength, color))).astype(int)
+
+    light, normal, strong = (np.abs(marked(s, "red") - base).mean() for s in ("light", "normal", "strong"))
+    assert 0 < light < normal < strong
+
+    height, width = base.shape[:2]
+    body = (slice(int(height * 0.3), int(height * 0.97)), slice(int(width * 0.55), int(width * 0.97)))   # the plain pale part of the card
+
+    def lean(color):  # how far (red - blue) moved on the pixels the mark changed there
+        m, b = marked("strong", color)[body], base[body]
+        changed = np.abs(m - b).max(axis=2) > 12
+        moved = (m[..., 0] - m[..., 2]) - (b[..., 0] - b[..., 2])
+        return float(moved[changed].mean())
+
+    red, blue, gray = lean("red"), lean("blue"), lean("gray")
+    assert red > 30 and blue < -30, f"red {red:.1f}, blue {blue:.1f}"
+    # the card's own pale-blue tint and the white outline leave a small residue, far from the +/-80 of a colored mark
+    assert abs(gray) < 15 and abs(gray) < 0.25 * min(abs(red), abs(blue)), f"gray {gray:.1f} (red {red:.1f}, blue {blue:.1f})"
+
+
+def test_watermark_short_long_and_chinese_text_fit_and_blank_text_prints_nothing():
+    base = np.asarray(_pale_card().convert("RGB"))
+    for label in ("COPY", "OK · 5 Jan 2026", "x" * 60, "身份证复印件仅供租房使用 · 25 Nov 2026"):
+        out = np.asarray(apply_watermark(_pale_card(), Watermark(label)))
+        share = _changed_share(base, out)
+        assert 0.01 <= share <= 0.5, f"{label!r} changed {share:.3f} of the card"
+    blank = apply_watermark(_pale_card(), Watermark("   "))
+    assert _changed_share(base, np.asarray(blank.convert("RGB"))) == 0.0
+
+
+def test_watermark_stays_inside_rounded_corners():
+    region = 200
+
+    def outside_hits(radius: int) -> int:
+        out = np.asarray(apply_watermark(Image.new("RGB", (1011, 638), (255, 255, 255)), Watermark("COPY", "strong", "red"), radius))
+        yy, xx = np.mgrid[0:region, 0:region]
+        outside = np.hypot(region - xx, region - yy) > region + 1.5      # the part of a corner square outside a 200 px arc
+        tiles = (
+            out[:region, :region],
+            out[:region, -region:][:, ::-1],
+            out[-region:, :region][::-1, :],
+            out[-region:, -region:][::-1, ::-1],
+        )
+        return sum(int((t[outside] != 255).any(axis=1).sum()) for t in tiles)
+
+    assert outside_hits(0) > 0          # control: without rounding the mark does reach the corners
+    assert outside_hits(200) == 0
+
+
+def test_cli_watermark_option(tmp_path, samples):
+    from fileconverter.cli import main
+
+    d, *_ = samples
+    plain, marked = tmp_path / "plain.png", tmp_path / "marked.png"
+    assert main(["idcard", str(d / "front.jpg"), str(d / "back.jpg"), "--out", str(plain), "--dpi", "100"]) == 0
+    assert main(["idcard", str(d / "front.jpg"), str(d / "back.jpg"), "--out", str(marked), "--dpi", "100",
+                 "--watermark", "For rental application only", "--watermark-strength", "strong", "--watermark-color", "blue"]) == 0
+    a, b = np.asarray(Image.open(plain).convert("RGB")), np.asarray(Image.open(marked).convert("RGB"))
+    assert a.shape == b.shape and _changed_share(a, b) > 0.01
+    # nothing to print: refused instead of quietly saving an unmarked copy
+    refused = tmp_path / "refused.pdf"
+    assert main(["idcard", str(d / "front.jpg"), "--out", str(refused), "--watermark", "", "--no-date"]) == 2
+    assert not refused.exists()

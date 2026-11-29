@@ -57,6 +57,18 @@ Click **ID card** at the top of the window.
    like a photocopy) or *Large* — and **Save as** PDF, JPG or PNG.
 5. Click **Save page…**.
 
+**Watermark (optional).** Tick **Add a watermark** under the two pictures to print a line of
+text diagonally and repeatedly across both cards, for example *For rental application only ·
+25 Nov 2026*, so a soft copy that you send to someone can't be reused for anything else. Click
+**Customize…** to choose the text (pick a suggestion or type your own, up to 60 characters),
+whether to add today's date, the **strength** (Light / Normal / Strong) and the **color**
+(Red / Gray / Blue); a live preview is shown in that window and on the card pictures. The
+text is drawn into the pictures themselves (in the PDF as well as in JPG and PNG), so it can't
+be switched off by opening the saved file, and the blank page around the cards stays clean.
+If the watermark is on but has nothing to print (no text and no date), **Save page…** stays
+locked so an unmarked copy is never saved by mistake. Your choices are remembered. Choose
+*Light* if the details on the card must stay easy to read.
+
 Tips for good photos: put the card on a dark, plain surface, fill most of the picture with
 it, and avoid glare from lamps or the flash.
 
@@ -210,6 +222,7 @@ fct-cli convert movie.mkv --to mp4 --resolution 720
 fct-cli formats docx          (what can a DOCX become?)
 fct-cli info                  (which engines are available)
 fct-cli idcard front.jpg back.jpg --out "ID card.pdf"   (ID card copy)
+fct-cli idcard front.jpg back.jpg --watermark "For rental application only"   (with a watermark)
 ```
 
 Run `fct-cli convert --help` for every option.

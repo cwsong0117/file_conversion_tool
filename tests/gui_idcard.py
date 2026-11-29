@@ -104,6 +104,95 @@ def main() -> int:
     dlg.back.load_path(back)
     pump(300)
     dlg.grab().save(str(WORK / "5_dark.png"))
+
+    # ---- watermark -----------------------------------------------------------------------------
+    import numpy as np
+    from test_idcard import _assert_marked_only_on_cards, _card_boxes
+
+    from fileconverter.gui import idcard_dialog as dlgmod
+
+    apply_theme(app, "light")
+    dlg.output.setCurrentIndex(dlg.output.findData("pdf"))
+    dlg.page_size.setCurrentIndex(dlg.page_size.findData("a4"))
+    dlg.card_size.setCurrentIndex(dlg.card_size.findData("actual"))
+    pump(300)
+    check(not dlg.wm_check.isChecked() and dlg.wm.spec() is None, "watermark is off by default")
+    plain_pdf = dlg.save(WORK / "out" / "plain.pdf")
+    off_look = dlg.front.preview.pixmap().toImage().copy()
+    dlg.wm_check.setChecked(True)
+    pump(300)
+    spec = dlg.wm.spec()
+    check(spec is not None and spec.label.startswith("For verification only · "), f"switching it on uses the default text ({spec and spec.label!r})")
+    check(dlg.wm_summary.text().startswith("“For verification only"), f"the summary shows the text ({dlg.wm_summary.text()!r})")
+    check(dlg.front.preview.pixmap().toImage() != off_look, "the card slot shows the picture with the watermark")
+    dlg.grab().save(str(WORK / "6_watermark_on.png"))
+    marked_pdf = dlg.save(WORK / "out" / "marked.pdf")
+
+    def shot(path):
+        with pymupdf.open(str(path)) as doc:
+            pix = doc[0].get_pixmap(dpi=72)
+            return np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3].copy()
+
+    try:
+        _assert_marked_only_on_cards(shot(plain_pdf), shot(marked_pdf), _card_boxes(dlg.front.card, dlg.back.card, dlg.layout_options(), 72))
+        check(True, "saved PDF carries the mark on both cards and not on the blank page")
+    except AssertionError as exc:
+        check(False, f"saved PDF watermark: {exc}")
+
+    pop = dlgmod.WatermarkDialog(dlg.wm, dlg.front.card, dlg)
+    pop.show()
+    pump(250)
+    pop.grab().save(str(WORK / "7_watermark_dialog.png"))
+    pop.text.setCurrentText("For rental at Maple Court only")
+    pop.add_date.setChecked(False)
+    pop.strength.setCurrentIndex(pop.strength.findData("strong"))
+    pop.color.setCurrentIndex(pop.color.findData("blue"))
+    pump(200)
+    got = pop.result_prefs()
+    check((got.text, got.add_date, got.strength, got.color) == ("For rental at Maple Court only", False, "strong", "blue") and pop.ok.isEnabled(),
+          "the popup reports the chosen options")
+    pop.grab().save(str(WORK / "8_watermark_dialog_blue.png"))
+    pop.text.setCurrentText("")
+    pump(150)
+    check(not pop.ok.isEnabled() and "Type the text" in pop.warning.text(), "the popup refuses an empty watermark")
+    pop.close()
+
+    original_exec = dlgmod.WatermarkDialog.exec
+
+    def accept_blue(self):
+        self.text.setCurrentText("For Maple Court tenancy only")
+        self.add_date.setChecked(False)
+        self.strength.setCurrentIndex(self.strength.findData("strong"))
+        self.color.setCurrentIndex(self.color.findData("blue"))
+        return 1
+
+    dlgmod.WatermarkDialog.exec = accept_blue
+    dlg.wm_check.setChecked(False)
+    pump(150)
+    dlg.edit_watermark()
+    pump(300)
+    dlgmod.WatermarkDialog.exec = original_exec
+    check(dlg.wm_check.isChecked() and dlg.wm.spec() is not None and dlg.wm.spec().label == "For Maple Court tenancy only"
+          and (dlg.wm.strength, dlg.wm.color) == ("strong", "blue"), "Customize… applies the choices and switches the watermark on")
+    dlg.grab().save(str(WORK / "9_watermark_blue.png"))
+
+    dlg.wm.text, dlg.wm.add_date = "", False
+    dlg._wm_changed()
+    pump(250)
+    refused = WORK / "out" / "refused.pdf"
+    check(not dlg.save_btn.isEnabled() and "nothing to print" in dlg.note.text() and dlg.save(refused) is None and not refused.exists(),
+          "nothing to print: Save is locked and no unmarked copy is written")
+    dlg.grab().save(str(WORK / "10_watermark_empty.png"))
+
+    dlg.wm.text, dlg.wm.add_date = "For Maple Court tenancy only", True
+    dlg._wm_changed()
+    dlg.close()                                                   # remembers the choices
+    again = dlgmod.IdCardDialog(None, str(WORK))
+    check(again.wm.enabled and again.wm_check.isChecked() and again.wm.text == "For Maple Court tenancy only" and again.wm.color == "blue",
+          "the watermark choices are remembered next time")
+    again.close()
+    (Path(os.environ["FCT_DATA_DIR"]) / "idcard.json").write_text("{not json", encoding="utf-8")
+    check(dlgmod.WatermarkPrefs.load() == dlgmod.WatermarkPrefs(), "a damaged settings file falls back to the defaults")
     dlg.close()
     print("\n" + ("ALL ID CARD GUI CHECKS PASSED" if not failures else f"{len(failures)} CHECK(S) FAILED") + f"; screenshots in {WORK}")
     return 1 if failures else 0

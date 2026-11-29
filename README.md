@@ -6,7 +6,7 @@ offline. Inspired by online converters (CloudConvert, Convertio, FreeConvert): d
 pick a target format per file (or for all), convert in parallel, open the results.
 
 * End-user documentation: [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Installer: `dist\installer\FileConversionTool-Setup-1.3.0.exe` (after building)
+* Installer: `dist\installer\FileConversionTool-Setup-1.4.0.exe` (after building)
 * Android app: see [android/README.md](android/README.md)
 
 ![Main window after a batch conversion](docs/screenshot.png)
@@ -22,7 +22,9 @@ pick a target format per file (or for all), convert in parallel, open the result
 * Combine many images into one PDF; multi-page outputs grouped in a folder
 * **ID card copy**: front and back of an ID card on one A4/Letter page at real size (85.6 × 54 mm) —
   automatic card detection and perspective correction (OpenCV), manual corner editor, flatbed
-  scanning through Windows Image Acquisition; output PDF, JPG or PNG (`fct-cli idcard` too)
+  scanning through Windows Image Acquisition; output PDF, JPG or PNG (`fct-cli idcard` too).
+  An optional **watermark** (your text plus today's date, e.g. *For verification only*) can be printed across both
+  cards, so a copy you send can't be reused for something else
 * Microsoft Office / LibreOffice used automatically when installed, in an isolated helper
   process with a watchdog; built-in fallbacks otherwise
 * Light/dark theme, settings for quality, resizing, page size, DPI, page ranges, bitrate,

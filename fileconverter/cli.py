@@ -178,8 +178,17 @@ def cmd_idcard(args) -> int:
     out = Path(args.out) if args.out else unique_path(front.parent / f"ID card copy.{fmt}")
     if out.suffix.lower().lstrip(".") not in (fmt, "jpeg"):
         out = out.with_suffix(f".{fmt}")
+    watermark = None
+    if args.watermark is not None:
+        from .converters.idcard import make_watermark
+
+        watermark = make_watermark(args.watermark, add_date=not args.no_date,
+                                   strength=args.watermark_strength, color=args.watermark_color)
+        if watermark is None:
+            print("The watermark has nothing to print: give some text, or leave out --no-date.", file=sys.stderr)
+            return 2
     layout = IdCardLayout(page_size=args.page, card_size=args.size, output=fmt,
-                          rounded=not args.square, border=not args.no_border, dpi=args.dpi)
+                          rounded=not args.square, border=not args.no_border, dpi=args.dpi, watermark=watermark)
     sides = [CardSide(front, auto_crop=not args.no_crop, rotation=args.rotate_front)]
     sides.append(CardSide(back, auto_crop=not args.no_crop, rotation=args.rotate_back) if back else None)
     try:
@@ -261,6 +270,12 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--rotate-back", type=int, default=0, choices=[0, 90, 180, 270], help="rotate the back clockwise")
     d.add_argument("--square", action="store_true", help="square corners instead of rounded card corners")
     d.add_argument("--no-border", action="store_true", help="no outline around the cards")
+    d.add_argument("--watermark", nargs="?", const="", metavar="TEXT",
+                   help='print TEXT diagonally across both cards, e.g. "For rental application only" '
+                        "(without TEXT only the date is printed); put it after the picture names")
+    d.add_argument("--no-date", action="store_true", help="with --watermark: do not add today's date")
+    d.add_argument("--watermark-strength", choices=["light", "normal", "strong"], default="normal", help="how visible the watermark is (default normal)")
+    d.add_argument("--watermark-color", choices=["red", "gray", "blue"], default="red", help="watermark color (default red)")
     d.set_defaults(func=cmd_idcard)
 
     args = parser.parse_args(argv)
