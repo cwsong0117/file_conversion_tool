@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Merge
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Edit
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fileconversiontool.app.AppViewModel
+import com.fileconversiontool.app.BuildConfig
 import com.fileconversiontool.app.core.Formats
 import com.fileconversiontool.app.core.SavedFile
 
@@ -52,14 +54,19 @@ fun HomeScreen(
     onIdCard: () -> Unit,
     onScanDocument: () -> Unit,
     onPhotosToPdf: () -> Unit,
+    onCombinePdfs: () -> Unit,
     onSettings: () -> Unit,
     onOpen: (SavedFile) -> Unit,
     onShare: (SavedFile) -> Unit,
     onEditPdf: () -> Unit,
     onEdit: (SavedFile) -> Unit,
+    advertisement: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = advertisement,
+        snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -69,7 +76,11 @@ fun HomeScreen(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text("File Converter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Private · works offline", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (BuildConfig.FLAVOR == "play") "Files stay on your phone" else "Private · works offline",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 },
@@ -99,7 +110,10 @@ fun HomeScreen(
                 }
             }
             item {
-                FeatureCard(Icons.Filled.PictureAsPdf, "Photos to PDF", "Combine several pictures into one PDF", Modifier.fillMaxWidth(), onClick = onPhotosToPdf)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FeatureCard(Icons.Filled.PictureAsPdf, "Photos to PDF", "Pictures into one PDF", Modifier.weight(1f), onClick = onPhotosToPdf)
+                    FeatureCard(Icons.Filled.Merge, "Combine PDFs", "Join PDF files into one", Modifier.weight(1f), onClick = onCombinePdfs)
+                }
             }
             item {
                 FeatureCard(

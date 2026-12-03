@@ -1,21 +1,30 @@
 # File Converter for Android
 
-The phone edition of File Conversion Tool: convert pictures, PDF, Office documents, audio, video,
-text and data files on your phone, **edit PDFs**, scan documents to PDF, and put the **front and
-back of an ID card on one page**. Everything happens on the phone. The app has **no internet
-permission**, so Android itself guarantees that your files and scans can never be uploaded by it.
+The phone edition of File Conversion Tool converts pictures, PDF, Office documents, audio, video,
+text and data files, edits PDFs, scans documents to PDF, and places the **front and back of an ID
+card on one page**. All file processing takes place on the phone.
 
-Signed APK: `release/FileConverter-1.3.0.apk` (about 11 MB, Android 10 or newer). It installs over
+| Edition | Features and distribution |
+|---|---|
+| `offline` | Sideloaded APK with all editing and conversion tools. Android blocks app network access. |
+| `play` | Google Play bundle with free conversion, scanning, ID card and PDF editing tools. An optional sponsor or AdMob banner appears at the bottom of Home. |
+
+The editions share the package name `com.fileconversiontool.app`. Android installs one edition at a
+time and requires matching app signing certificates for an update. See the [marketplace release
+guide](../docs/MARKETPLACE_RELEASE.md) for Play Console, signing, sponsor and payout setup.
+
+Signed APK: `release/FileConverter-1.4.0.apk` (about 11 MB, Android 10 or newer). It installs over
 any earlier version as an update. Earlier APKs are kept in `release/`; what changed in each version
 is listed at the end of this file.
 
 ## Install on your phone
 
-1. Copy `FileConverter-1.3.0.apk` to the phone (USB cable or Google Drive; Gmail and some messengers block `.apk` files).
-2. Open it on the phone. Android asks to allow installing apps from this source
-   (Settings → *Install unknown apps*): allow it for the app you opened the file with.
-3. Tap **Install**. If Play Protect says the developer is unknown, choose **Install anyway**
-   (the app is signed with your own key, not distributed through the Play Store).
+1. Get `FileConverter-1.4.0.apk` from the release you trust and verify its SHA-256 against the
+   accompanying `.sha256` file before copying it to your phone.
+2. Open the APK from Files. If Android asks for *Install unknown apps* permission, allow it for
+   Files to complete this installation. You can turn the permission off afterward.
+3. Tap **Install** if the package passes Android's checks. Keep Play Protect enabled. If Android
+   blocks the installation, verify the package and its source before trying again.
 
 **Updating:** install the newer APK the same way, on top of the old one. It is signed with the same key,
 so Android treats it as an update and keeps your settings. (A different key would force an uninstall first.)
@@ -26,6 +35,7 @@ so Android treats it as an update and keeps your settings. (A different key woul
 |---|---|
 | **Convert files** | Pictures: JPG, PNG, WebP, HEIC, AVIF, GIF, BMP → JPG / PNG / WebP / PDF. PDF → JPG / PNG (one file per page), Word, Excel or text. Word (.docx) and PowerPoint (.pptx) → PDF or text. Excel (.xlsx) → PDF or CSV. CSV → Excel, JSON or PDF; JSON → CSV. Text → PDF. Audio and video → M4A, WAV or MP4 (using the phone's hardware codecs). Pick several files, choose a target for each (or one for all), convert, then open or share the result. |
 | **Photos to PDF** | Several pictures become one PDF, one picture per page. JPEG photos are embedded without recompression. |
+| **Combine PDFs** | Several PDF files become one PDF. Pick them (long-press the first file in the picker, then tap the others), put them in order with the up / down arrows, and tap **Combine**. Each file gets a bookmark with its name (switch off with *Add a bookmark for each file*); bookmarks, links, comments and form fields the files already had are kept. A protected PDF asks for its password once; the combined PDF has no password (add one with *Edit a PDF* → ⋮ → *Password…*). Saved as `<first file>_combined.pdf` in `Download/File Conversion Tool`. |
 | **ID card copy** | Front and back on one A4 / US Letter page at real size (85.6 × 54 mm), saved as PDF or JPG. Take the photos with the camera (automatic edge detection) or choose them from the gallery (the card is found automatically; drag the corner handles to fine-tune). Rotate buttons fix sideways cards. |
 | **Watermark** (ID card copy, optional) | Prints a line of text diagonally and repeatedly across both card pictures, for example *For rental application only · 25 Nov 2026*, so a soft copy that is sent to someone can't be reused for anything else. Choose the text (or tap a suggestion), whether to add today's date, the strength (light / normal / strong) and the color (red / gray / blue). The page preview shows it live. It is drawn into the pixels of the saved PDF or JPG, so it can't be switched off afterwards; the blank page around the cards stays clean. |
 | **Scan to PDF** | Google's document scanner: camera, automatic cropping, filters, multi-page PDF. |
@@ -104,11 +114,29 @@ Requirements: Android Studio (includes the JDK and SDK). From this folder:
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew.bat assembleDebug          # app\build\outputs\apk\debug\app-debug.apk
-.\gradlew.bat assembleRelease        # signed, shrunk APK: app\build\outputs\apk\release\app-release.apk
+.\gradlew.bat assembleOfflineDebug    # app\build\outputs\apk\offline\debug\app-offline-debug.apk
+.\gradlew.bat assembleOfflineRelease  # app\build\outputs\apk\offline\release\app-offline-release.apk
+.\gradlew.bat bundlePlayRelease       # app\build\outputs\bundle\playRelease\app-play-release.aab
 ```
 
 `local.properties` must contain `sdk.dir=C\:/Users/<you>/AppData/Local/Android/Sdk`.
+
+Set `PRIVACY_POLICY_URL` and `AD_REPORT_URL` to public HTTPS pages for the Play edition. Set
+`ADMOB_APP_ID` and `ADMOB_BANNER_ID` to the Android IDs from your AdMob account for production ads.
+An optional `SPONSOR_CONFIG_URL` supplies one direct sponsor. An enabled sponsor appears first.
+Otherwise, a configured AdMob banner can appear after Google's UMP SDK determines ad eligibility.
+Files, scans and conversion results stay on the phone.
+
+Play debug builds use AdMob only when you opt in to safe Google test IDs. Supply HTTPS privacy and
+report URLs to exercise the banner. A configured direct sponsor takes priority in debug too.
+
+```powershell
+.\gradlew.bat assemblePlayDebug -PADS_TEST_MODE=true -PPRIVACY_POLICY_URL=https://example.com/privacy -PAD_REPORT_URL=https://example.com/report
+```
+
+Use AdMob's **Privacy & messaging** to set up consent messages for your app. When Google requires a
+privacy entry point, **Settings → Ad privacy settings** reopens those options.
+[AdMob Android SDK](https://developers.google.com/admob/android/next-gen/quick-start) · [UMP consent](https://developers.google.com/admob/android/privacy) · [Test ads](https://developers.google.com/admob/android/next-gen/test-ads)
 
 ### Signing key — keep a backup!
 `keystore/fct-release.jks` and `keystore.properties` (passwords) sign the release APK. Neither is
@@ -119,13 +147,15 @@ installed after uninstalling the old one (its saved settings are lost).
 ### Tests
 
 ```powershell
-.\gradlew.bat testDebugUnitTest          # 67 JVM tests: CSV/JSON, formats, PDF writer, WAV header, watermark text, editor maths / undo / pages, text lines, Office files, theme choice
-.\gradlew.bat connectedDebugAndroidTest  # 70 tests on a running emulator or phone (saved-PDF checks, page tools, forms, passwords, redaction, text editing, Office import, exports, gestures, saved theme)
-.\gradlew.bat lintDebug                  # static checks, including anything that would need a newer Android than 10
+.\gradlew.bat testOfflineDebugUnitTest          # conversion, PDF editor and theme JVM tests
+.\gradlew.bat testPlayDebugUnitTest             # same JVM tests plus sponsor validation checks
+.\gradlew.bat connectedOfflineDebugAndroidTest  # conversion, Combine PDFs and editor checks on a running emulator or phone
+.\gradlew.bat lintOfflineDebug lintPlayDebug    # static checks for both editions
 ```
 
 The editor's gesture tests use Compose UI testing; Espresso 3.7.0 or newer is required on Android 16+.
-For 1.3.0 the tests ran on an Android 17 emulator. Lint found nothing that needs a newer Android than the minimum (10).
+For 1.4.0, 67 JVM tests (69 for the Play edition) and 78 emulator tests passed on an Android 17 emulator, and lint found
+no errors in either edition and nothing that needs a newer Android than the minimum (10).
 
 The emulator tests run every converter and re-open each result with an independent reader
 (PdfRenderer, BitmapFactory, MediaExtractor), render the ID page and check card positions in pixels,
@@ -144,10 +174,10 @@ app/src/main/java/com/fileconversiontool/app/
   core/      Formats, Converter (dispatcher), ImageOps, PdfTools, JpegPdf (PDF writer), DataConvert,
              DocxText, MediaConvert (Media3 Transformer + MediaCodec WAV), Output (MediaStore saving),
              OfficeFiles (reads .docx/.xlsx/.pptx, writes .docx/.xlsx/.csv), DocumentPdf (lays them out as
-             PDF pages), DocumentImport (turns another kind of file into a PDF)
+             PDF pages), DocumentImport (turns another kind of file into a PDF), PdfMerge (Combine PDFs)
   idcard/    IdCard (page layout, PDF/JPG, Perspective corner warp), CardDetector (automatic card finding),
              Watermark (text printed into the card pictures)
-  ui/        Compose screens: Home, Convert, IdCard, CornerEditor, Settings; Google scanner wrapper
+  ui/        Compose screens: Home, Convert, Combine, IdCard, CornerEditor, Settings; Google scanner wrapper
   pdfedit/   PDF editor:
              pure Kotlin    Geometry, EditObject, ObjectOps, EditorModel (pages, objects, undo), TextLines
              saving         PdfComposer (order of work), PageAssembly (page tools), Forms, TextRemover,
@@ -157,7 +187,7 @@ app/src/main/java/com/fileconversiontool/app/
                             PdfExport
              screens        PdfEditorViewModel, PdfEditorScreen, PagesScreen, PageCanvas (gestures), EditorBars,
                             EditorDialogs, MoreDialogs, ImageStore, SignatureImages, PrintSupport
-  AppViewModel.kt, MainActivity.kt
+  AppViewModel.kt, CombineViewModel.kt (the Combine PDFs list), MainActivity.kt
 ```
 
 **How the editor saves:** pages are first rearranged (removed pages are taken out of the file, not just hidden), then
@@ -179,6 +209,10 @@ comments painted into the pages and draws form values itself.
 
 ## Version history
 
+- **1.4.0** (versionCode 6) – **Combine PDFs** on the home screen: join several PDF files into one, in the order you
+  choose, with a bookmark for each file; protected PDFs are unlocked with their password. New `play` edition for Google
+  Play: free tools with an optional direct sponsor or AdMob banner on Home (the `offline` APK has no ads and no internet
+  permission).
 - **1.3.0** (versionCode 5) – *Settings → Appearance*: choose the **System**, **Light** or **Dark** theme. The status
   bar and, on Android 12 and later, the launch screen match the choice.
 - **1.2.0** (versionCode 4) – the PDF editor gets most of the desktop editor's features: page tools, page numbers,

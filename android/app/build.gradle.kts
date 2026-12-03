@@ -1,3 +1,4 @@
+import com.android.build.api.variant.BuildConfigField
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -13,6 +14,17 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+fun String.asBuildConfigString() = "\"${replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")}\""
+
+val testAdPublisher = "ca-app-pub-3940256099942544"
+val adsTestMode = providers.gradleProperty("ADS_TEST_MODE").orElse("false").get().toBoolean()
+val adMobAppId = providers.gradleProperty("ADMOB_APP_ID").orElse("").get().trim()
+val adMobBannerId = providers.gradleProperty("ADMOB_BANNER_ID").orElse("").get().trim()
+val adMobPublisher = adMobAppId.substringBefore('~')
+val hasProductionIds = adMobAppId.matches(Regex("ca-app-pub-\\d{16}~\\d{10}")) &&
+    adMobBannerId.matches(Regex("ca-app-pub-\\d{16}/\\d{10}")) &&
+    adMobBannerId.substringBefore('/') == adMobPublisher && adMobPublisher != testAdPublisher
+
 android {
     namespace = "com.fileconversiontool.app"
     compileSdk = 36
@@ -21,8 +33,8 @@ android {
         applicationId = "com.fileconversiontool.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -37,12 +49,27 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("offline") {
+            dimension = "distribution"
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        create("play") {
+            dimension = "distribution"
+            for (key in listOf("SPONSOR_CONFIG_URL", "PRIVACY_POLICY_URL", "AD_REPORT_URL")) {
+                val value = providers.gradleProperty(key).orElse("").get().trim()
+                buildConfigField("String", key, value.asBuildConfigString())
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -67,6 +94,28 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().withFlavor("distribution" to "play")) { variant ->
+        val useTestAds = variant.buildType == "debug" && adsTestMode
+        val useProductionAds = variant.buildType == "release" && hasProductionIds
+        val appId = when {
+            useTestAds -> "$testAdPublisher~3347511713"
+            useProductionAds -> adMobAppId
+            else -> ""
+        }
+        val bannerId = when {
+            useTestAds -> "$testAdPublisher/9214589741"
+            useProductionAds -> adMobBannerId
+            else -> ""
+        }
+        variant.manifestPlaceholders.put("admobAppId", appId)
+        // buildConfigFields is only null when buildFeatures.buildConfig is off; it is on above
+        val fields = checkNotNull(variant.buildConfigFields) { "buildConfig must stay enabled for the play flavor" }
+        fields.put("ADMOB_APP_ID", BuildConfigField("String", appId.asBuildConfigString(), null))
+        fields.put("ADMOB_BANNER_ID", BuildConfigField("String", bannerId.asBuildConfigString(), null))
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -74,6 +123,9 @@ kotlin {
 }
 
 dependencies {
+    add("playImplementation", "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0")
+    add("playImplementation", "com.google.android.ump:user-messaging-platform:4.0.0")
+
     val composeBom = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

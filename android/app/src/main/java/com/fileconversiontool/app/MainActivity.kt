@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             AppTheme(dark) {
-                AppRoot(vm)
+                AppRoot(vm, this, ::openInEditor)
             }
         }
     }

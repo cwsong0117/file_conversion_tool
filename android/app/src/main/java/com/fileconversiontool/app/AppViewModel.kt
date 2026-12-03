@@ -39,7 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Screen { HOME, CONVERT, IDCARD, SETTINGS, PDF_EDITOR }
+enum class Screen { HOME, CONVERT, IDCARD, SETTINGS, PDF_EDITOR, COMBINE }
 enum class Status { READY, WAITING, RUNNING, DONE, FAILED, CANCELLED, UNSUPPORTED }
 
 class ConvertItem(val input: InputFile, val id: Long) {

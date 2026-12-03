@@ -40,7 +40,7 @@ import com.fileconversiontool.app.core.ThemeChoice
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, advertisingOptions: @Composable () -> Unit = {}) {
     val s = vm.settings
     var quality by remember(s.quality) { mutableFloatStateOf(s.quality.toFloat()) }
     Scaffold(
@@ -106,10 +106,15 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Text("File Converter ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "The phone edition of File Conversion Tool. Files are converted on your phone and nothing is uploaded. Camera scanning uses Google's document scanner (Google Play services).",
+                    if (BuildConfig.FLAVOR == "play") {
+                        "Converted files and scans stay on your phone. Camera scanning uses Google Play services. Ads may make network requests."
+                    } else {
+                        "Files are converted on your phone. Camera scanning uses Google's document scanner (Google Play services)."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                advertisingOptions()
             }
         }
     }

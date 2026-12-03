@@ -1,6 +1,8 @@
 package com.fileconversiontool.app.ui
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,17 +28,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fileconversiontool.app.AppViewModel
+import com.fileconversiontool.app.CombineViewModel
 import com.fileconversiontool.app.IdSide
 import com.fileconversiontool.app.Screen
 import com.fileconversiontool.app.core.DocumentImport
 import com.fileconversiontool.app.core.Output
 import com.fileconversiontool.app.core.SavedFile
+import com.fileconversiontool.app.ads.AdvertisingSettings
+import com.fileconversiontool.app.ads.HomeAdvertisement
 
 @Composable
-fun AppRoot(vm: AppViewModel) {
+fun AppRoot(vm: AppViewModel, activity: Activity, openEditor: (Uri) -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    val openLink: (String) -> Unit = { url ->
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            vm.message("No app can open this link")
+        }
+    }
 
     val open: (SavedFile) -> Unit = { file ->
         try {
@@ -59,11 +71,13 @@ fun AppRoot(vm: AppViewModel) {
 
     // the PDF editor keeps its own state (the same instance MainActivity uses for "Open with")
     val pdfEditor: PdfEditorViewModel = viewModel()
-    val editPdf: (Uri) -> Unit = { uri ->
-        pdfEditor.open(uri)
-        vm.screen = Screen.PDF_EDITOR
+    val combine: CombineViewModel = viewModel()
+    LaunchedEffect(Unit) { combine.messages.collect { snackbar.showSnackbar(it) } }
+    val pickPdfsToCombine = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) combine.add(uris)
     }
-    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) editPdf(uri) }
+    val choosePdfsToCombine = { pickPdfsToCombine.launch(arrayOf("application/pdf")) }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(openEditor) }
 
     var editing by remember { mutableStateOf<IdSide?>(null) }
     var photoSide by remember { mutableStateOf<IdSide?>(null) }
@@ -92,7 +106,8 @@ fun AppRoot(vm: AppViewModel) {
         onError = vm::message,
     )
 
-    BackHandler(enabled = vm.screen != Screen.HOME) { vm.screen = Screen.HOME }
+    val closeScreen = { vm.screen = Screen.HOME }
+    BackHandler(enabled = vm.screen != Screen.HOME, onBack = closeScreen)
 
     Box(Modifier.fillMaxSize()) {
         when (vm.screen) {
@@ -102,15 +117,21 @@ fun AppRoot(vm: AppViewModel) {
                 onIdCard = { vm.screen = Screen.IDCARD },
                 onScanDocument = scanDocument,
                 onPhotosToPdf = { pickPhotosForPdf.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onCombinePdfs = {
+                    vm.screen = Screen.COMBINE
+                    if (combine.items.isEmpty()) choosePdfsToCombine()
+                },
                 onSettings = { vm.screen = Screen.SETTINGS },
                 onOpen = open,
                 onShare = { share(listOf(it)) },
                 onEditPdf = { pickPdf.launch(DocumentImport.OPENABLE) },
-                onEdit = { file -> editPdf(file.uri) },
+                onEdit = { file -> openEditor(file.uri) },
+                advertisement = { HomeAdvertisement(activity, openLink) },
+                snackbarHost = { SnackbarHost(snackbar) },
             )
             Screen.PDF_EDITOR -> PdfEditorScreen(
                 vm = pdfEditor,
-                onClose = { vm.screen = Screen.HOME },
+                onClose = closeScreen,
                 onOpen = open,
                 onShare = { share(listOf(it)) },
                 onSaved = vm::addRecent,
@@ -135,9 +156,23 @@ fun AppRoot(vm: AppViewModel) {
                 onOpen = open,
                 onShare = { share(listOf(it)) },
             )
-            Screen.SETTINGS -> SettingsScreen(vm = vm, onBack = { vm.screen = Screen.HOME })
+            Screen.COMBINE -> CombineScreen(
+                vm = combine,
+                onBack = closeScreen,
+                onAddFiles = choosePdfsToCombine,
+                onOpen = open,
+                onShare = { share(listOf(it)) },
+                onSaved = vm::addRecent,
+            )
+            Screen.SETTINGS -> SettingsScreen(
+                vm = vm,
+                onBack = closeScreen,
+                advertisingOptions = { AdvertisingSettings(activity, openLink, vm::message) },
+            )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+        if (vm.screen != Screen.HOME) {
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+        }
     }
 
     editing?.let { side ->

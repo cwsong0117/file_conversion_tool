@@ -229,7 +229,10 @@ fun SavingDialog(title: String, progress: Float) {
 }
 
 @Composable
-fun SavedDialog(name: String, location: String, count: Int, onOpen: () -> Unit, onShare: () -> Unit, onClose: () -> Unit) {
+fun SavedDialog(
+    name: String, location: String, count: Int, onOpen: () -> Unit, onShare: () -> Unit, onClose: () -> Unit,
+    closeLabel: String = "Keep editing",
+) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(if (name.endsWith(".pdf", ignoreCase = true)) "PDF saved" else "Saved") },
@@ -241,6 +244,6 @@ fun SavedDialog(name: String, location: String, count: Int, onOpen: () -> Unit, 
                 Button(onClick = onOpen) { Text("Open") }
             }
         },
-        dismissButton = { Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onClose) { Text("Keep editing") } } },
+        dismissButton = { Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onClose) { Text(closeLabel) } } },
     )
 }
