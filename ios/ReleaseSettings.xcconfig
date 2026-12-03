@@ -1,0 +1,12 @@
+URL_SLASH = /
+
+// Configure HTTPS links using this syntax so Xcode preserves both slashes:
+// PRIVACY_POLICY_URL = https:$(URL_SLASH)$(URL_SLASH)example.com/privacy
+PRIVACY_POLICY_URL =
+SPONSOR_CONFIG_URL =
+AD_REPORT_URL =
+
+// The Google sample app ID does not enable live ads. Replace it and set your own iOS banner unit for Release.
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+ADMOB_BANNER_ID =
+ADS_TEST_MODE = NO
