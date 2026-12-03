@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Convert files in your browser or download File Conversion Tool for Windows, Linux, Android, iPhone and iPad.">
+  <meta name="theme-color" content="#f8f8fc">
+  <title>File Conversion Tool · Downloads</title>
+  <link rel="icon" href="assets/app.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="catalog.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#downloads">Skip to downloads</a>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="#top" aria-label="File Conversion Tool home">
+        <img src="assets/app.png" alt="" width="35" height="35">
+        <span>File Conversion Tool</span>
+      </a>
+      <nav aria-label="Site navigation">
+        <a href="convert.html">Convert online</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#install">Install guide</a>
+        <a href="#versions">Versions</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="page-width">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">OFFICIAL DOWNLOAD CENTER</p>
+          <h1 id="hero-title">File Conversion<br class="hero-break"> Tool</h1>
+          <p class="hero-description">Convert files, edit PDFs, and scan documents. Find the right edition for your device.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="convert.html">Convert online</a>
+            <a class="hero-link" href="#downloads">Choose your platform</a>
+          </div>
+          <p class="local-processing"><span class="privacy-icon" aria-hidden="true"></span>File processing stays on your device.</p>
+        </div>
+        <div class="hero-visual">
+          <figure class="app-preview">
+            <img src="assets/converter.png" alt="The Windows converter showing several files converted to PDF, PNG, GIF, JSON and DOCX." width="1040" height="720" fetchpriority="high">
+            <figcaption>File Conversion Tool for Windows</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="downloads section" id="downloads" aria-labelledby="download-title">
+        <div class="section-head">
+          <h2 id="download-title">Downloads</h2>
+          <p>Choose your operating system to find its installer and requirements.</p>
+        </div>
+        <div class="filters" id="platform-filters" role="group" aria-label="Filter by operating system"></div>
+        <div class="platform-grid" id="platform-grid"></div>
+        <noscript><p>Enable JavaScript to see this copy’s download catalog. The installation guides below are also available without JavaScript.</p></noscript>
+      </section>
+
+      <section class="section guides" id="install" aria-labelledby="install-title">
+        <div class="section-head">
+          <h2 id="install-title">Installation guides</h2>
+          <p>Follow the steps for your device.</p>
+        </div>
+        <div class="guide-list">
+          <details id="guide-windows">
+            <summary>Windows</summary>
+            <div class="guide-content">
+              <ol>
+                <li>Download the Windows <code>.exe</code> installer when it’s available for this site.</li>
+                <li>Compare the downloaded file’s SHA-256 hash with the value in the version archive.</li>
+                <li>Run the installer and follow the setup prompts. Open File Conversion Tool or PDF Editor from the Start menu.</li>
+              </ol>
+              <p>The current Windows installer has no Authenticode signature. Windows may show an unknown-publisher prompt.</p>
+            </div>
+          </details>
+          <details id="guide-linux">
+            <summary>Linux</summary>
+            <div class="guide-content">
+              <p>Download the Linux source package. Open a terminal in Downloads and extract the archive.</p>
+              <pre><code>tar -xzf FileConversionTool-1.4.0-linux-source.tar.gz
+cd FileConversionTool-1.4.0-linux-source
+python3 install.py</code></pre>
+              <p>The installer sets up the desktop app and command-line tools for your account. See the Linux prerequisites for Qt, Python, and optional conversion tools.</p>
+              <p><a href="linux-guide.html">Full Linux installation guide</a></p>
+            </div>
+          </details>
+          <details id="guide-android">
+            <summary>Android phones and tablets</summary>
+            <div class="guide-content">
+              <ol>
+                <li>Download the signed APK to a device running Android 10 or newer.</li>
+                <li>Open the APK from Files. If Android asks, allow that app to install apps from this source for this installation.</li>
+                <li>Tap Install. On a device with an existing installation, use the same distribution source for updates.</li>
+              </ol>
+              <p>Camera document scanning requires Google Play services. Both Android editions include free PDF editing. The Google Play edition can show a small banner on Home. Its store listing is pending.</p>
+            </div>
+          </details>
+          <details id="guide-ios">
+            <summary>iPhone and iPad</summary>
+            <div class="guide-content">
+              <p>The app targets iOS 17 and iPadOS 17 or newer. The PDF page tools are free, and the app can show a small banner on Home. Once the App Store listing is live, open it on your device and tap <strong>Get</strong>.</p>
+            </div>
+          </details>
+          <details id="guide-mac">
+            <summary>MacBook and Mac</summary>
+            <div class="guide-content">
+              <p>Apple silicon Macs can use the iPad edition when it’s offered in the Mac App Store. The listing will show the required macOS version. Intel Macs would need a separate macOS build.</p>
+              <p><a href="https://support.apple.com/guide/app-store/fird2c7092da/mac">Apple’s guide to iPad apps on Mac</a></p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="section versions" id="versions" aria-labelledby="versions-title">
+        <div class="section-head version-head">
+          <div>
+            <h2 id="versions-title">Version archive</h2>
+            <p>Find earlier builds and verify downloads with SHA-256.</p>
+          </div>
+          <div class="version-filter">
+            <label for="version-platform">Platform</label>
+            <select id="version-platform" aria-controls="release-list"></select>
+          </div>
+        </div>
+        <div id="release-list" class="release-list"></div>
+        <p class="visually-hidden" id="copy-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-inner">
+      <a class="brand" href="#top"><img src="assets/app.png" alt="" width="28" height="28">File Conversion Tool</a>
+      <a href="license.txt">AGPL-3.0 license</a>
+      <a href="#downloads">All downloads</a>
+    </div>
+  </footer>
+</body>
+</html>

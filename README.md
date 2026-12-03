@@ -6,8 +6,12 @@ offline. Inspired by online converters (CloudConvert, Convertio, FreeConvert): d
 pick a target format per file (or for all), convert in parallel, open the results.
 
 * End-user documentation: [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Installer: `dist\installer\FileConversionTool-Setup-1.4.0.exe` (after building)
+* Installer: `dist\installer\FileConversionTool-Setup-1.5.0.exe` (after building)
 * Android app: see [android/README.md](android/README.md)
+* iPhone and iPad app: open [ios/FileConverter.xcodeproj](ios/FileConverter.xcodeproj) in Xcode 26 or later
+* [Marketplace release guide](docs/MARKETPLACE_RELEASE.md) for free mobile editions, banner ads, and ad payouts
+* Linux desktop app and installer: [Linux guide](docs/LINUX.md)
+* Website, installation steps, and versions: [download site](website/README.md)
 
 ![Main window after a batch conversion](docs/screenshot.png)
 
@@ -20,6 +24,9 @@ pick a target format per file (or for all), convert in parallel, open the result
   no partial files left behind (outputs are written to a temp folder and moved on success)
 * Never overwrites by default (`name (1).ext`); never touches the source file
 * Combine many images into one PDF; multi-page outputs grouped in a folder
+* **Combine PDFs**: join several PDF files into one in the order you choose (drag to reorder, sort by name);
+  keeps links, comments, form fields and bookmarks, adds a bookmark per file, unlocks protected PDFs with
+  their password (`fct-cli convert a.pdf b.pdf --to pdf --merge` too)
 * **ID card copy**: front and back of an ID card on one A4/Letter page at real size (85.6 × 54 mm) —
   automatic card detection and perspective correction (OpenCV), manual corner editor, flatbed
   scanning through Windows Image Acquisition; output PDF, JPG or PNG (`fct-cli idcard` too).
@@ -63,11 +70,12 @@ pick a target format per file (or for all), convert in parallel, open the result
 fileconverter/
   core/          formats catalogue, options, route planner (registry), engine, errors, paths
   converters/    image, pdf, document, office, data, ebook, media, archive, font
-  gui/           main window, widgets (drop zone, format picker, file rows), settings, theme
+  gui/           main window, widgets (drop zone, format picker, file rows), settings, theme,
+                 ID card and Combine PDFs dialogs
   pdfeditor/     PDF Editor: document model, canvas, tools, text layout, panels, dialogs
   cli.py         command-line interface (also hosts the Office helper: `fct-cli office-host`)
 run_gui.py / run_cli.py / run_pdfeditor.py   entry points
-tests/           sample generator, full conversion matrix, GUI flow tests, ID card tests
+tests/           sample generator, full conversion matrix, GUI flow tests, ID card and Combine PDFs tests
 packaging/       PyInstaller spec, version resources, Inno Setup script, notices
 tools/           icon / installer artwork generator
 build.ps1        one-step build (venv → assets → PyInstaller → smoke test → installer)
@@ -89,6 +97,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe tests\make_samples.py tests\samples   # one sample per input format
 .\.venv\Scripts\python.exe tests\run_matrix.py --workers 5         # every offered conversion, validated
 .\.venv\Scripts\python.exe tests\gui_flow.py                       # drives the real window offscreen
+.\.venv\Scripts\python.exe -m pytest tests\test_core.py tests\test_idcard.py tests\test_pdfmerge.py -q   # engine, ID card, Combine PDFs
+.\.venv\Scripts\python.exe tests\gui_combine.py <work-dir>          # drives Combine PDFs offscreen (button, dialog, passwords, order)
 .\.venv\Scripts\python.exe tests\pdfeditor_flow.py <work-dir>          # drives the PDF Editor offscreen (48 checks)
 .\.venv\Scripts\python.exe tests\pdfeditor_sweep.py <work-dir>         # long edits, every control/tool/action; fails on any unhandled exception
 .\.venv\Scripts\python.exe tests\pdfeditor_export.py <work-dir>        # opens docx/xlsx/csv/pptx/... and exports to every type, re-read with independent readers

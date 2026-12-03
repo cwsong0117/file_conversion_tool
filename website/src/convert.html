@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data:; style-src 'self'; font-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Convert images, PDFs, CSV and JSON in your browser with File Conversion Tool. Files stay on your device.">
+  <meta name="theme-color" content="#f8f8fc">
+  <title>Online Converter · File Conversion Tool</title>
+  <link rel="icon" href="assets/app.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="converter.css">
+  <script src="convert-images.js" defer></script>
+  <script src="convert-pdf.js" defer></script>
+  <script src="convert-data.js" defer></script>
+  <script src="converter.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#converter">Skip to converter</a>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="index.html" aria-label="File Conversion Tool home">
+        <img src="assets/app.png" alt="" width="35" height="35">
+        <span>File Conversion Tool</span>
+      </a>
+      <nav aria-label="Site navigation">
+        <a href="convert.html" aria-current="page">Convert online</a>
+        <a href="index.html#downloads">Downloads</a>
+        <a href="index.html#install">Install guide</a>
+        <a href="index.html#versions">Versions</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-width converter-page">
+    <section class="converter-heading" aria-labelledby="page-title">
+      <h1 id="page-title">Convert files online</h1>
+      <p>Choose a file, pick an output format, and download the result.</p>
+      <p class="local-processing"><span class="privacy-icon" aria-hidden="true"></span>Files are processed in this browser.</p>
+    </section>
+
+    <div class="converter-layout">
+      <section class="converter-panel" id="converter" aria-label="File converter">
+        <div class="file-drop" id="file-drop">
+          <span class="file-drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v5h4 M9 14h6 M12 11v6"/></svg>
+          </span>
+          <h2>Drop files here</h2>
+          <p id="file-limit">Up to 20 files and 100 MB per batch.</p>
+          <input type="file" id="file-input" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,image/heic,image/heif,.heic,.heif,application/pdf,.pdf,.csv,.json,.jsonl,.ndjson">
+          <button class="button primary" type="button" id="choose-files" aria-describedby="file-limit">Choose files</button>
+        </div>
+
+        <div class="selected-files" id="selected-files" hidden>
+          <div class="selection-heading">
+            <h2>Selected files <span id="file-count" class="selection-count"></span></h2>
+            <button class="control-link" type="button" id="clear-files">Clear files</button>
+          </div>
+          <ul id="file-list" class="file-list"></ul>
+        </div>
+
+        <div class="conversion-controls">
+          <div class="format-field">
+            <label for="output-format">Output format</label>
+            <select id="output-format" disabled>
+              <option value="">Choose files first</option>
+            </select>
+          </div>
+          <button class="button primary" id="convert-files" type="button" disabled>Convert files</button>
+        </div>
+        <p class="conversion-hint" id="conversion-hint" hidden></p>
+        <div class="csv-options" id="csv-options" hidden>
+          <label><input type="checkbox" id="protect-csv" aria-describedby="csv-help" checked> Prefix formula-like text</label>
+          <p id="csv-help">Adds an apostrophe before formula-like text for spreadsheets. Clear this to keep the original text.</p>
+        </div>
+        <p class="conversion-error" id="conversion-error" role="alert"></p>
+        <div class="conversion-progress" id="conversion-progress" hidden>
+          <progress id="progress-value" max="1" aria-label="Conversion progress"></progress>
+        </div>
+        <p class="conversion-status" id="conversion-status" role="status" aria-live="polite"></p>
+
+        <section class="conversion-results" id="conversion-results" aria-labelledby="result-title" hidden>
+          <h2 id="result-title">Ready to download</h2>
+          <p>Your browser saves files to Downloads by default or asks where to save them.</p>
+          <ul id="result-list" class="file-list"></ul>
+        </section>
+        <noscript><p class="conversion-error">Enable JavaScript to use the browser converter.</p></noscript>
+      </section>
+
+      <aside class="converter-sidebar" aria-labelledby="formats-title">
+        <h2 id="formats-title">Supported conversions</h2>
+        <dl class="format-list">
+          <div><dt>Images</dt><dd>Save images as JPG, PNG, or WebP, or combine photos into one PDF.</dd></div>
+          <div><dt>PDF</dt><dd>Save pages as JPG or PNG, or extract selectable text as TXT.</dd></div>
+          <div><dt>CSV and JSON</dt><dd>Convert a CSV table to JSON or turn a JSON record array into CSV.</dd></div>
+        </dl>
+        <div class="desktop-note">
+          <h3>More formats</h3>
+          <p>The desktop app supports Office files, audio, video, and additional formats.</p>
+          <a href="index.html#downloads">Browse app downloads</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-inner">
+      <a class="brand" href="index.html"><img src="assets/app.png" alt="" width="28" height="28">File Conversion Tool</a>
+      <a href="license.txt">AGPL-3.0 license</a>
+      <a href="index.html#downloads">All downloads</a>
+    </div>
+  </footer>
+</body>
+</html>

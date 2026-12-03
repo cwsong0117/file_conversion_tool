@@ -1,0 +1,7 @@
+{
+  "name": "file-conversion-tool-website",
+  "private": true,
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

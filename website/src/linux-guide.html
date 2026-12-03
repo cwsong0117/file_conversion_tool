@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Install File Conversion Tool and its PDF Editor on Linux.">
+  <title>Linux installation · File Conversion Tool</title>
+  <link rel="icon" href="assets/app.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="index.html"><img src="assets/app.png" alt="" width="35" height="35">File Conversion Tool</a>
+      <nav aria-label="Site navigation"><a href="index.html#downloads">Downloads</a></nav>
+    </div>
+  </header>
+  <main class="page-width guide-page">
+    <article>
+      <h1>Install on Linux</h1>
+      <p>The Linux source package includes the desktop converter, PDF Editor, and command-line tools. The installer downloads Python dependencies and creates an environment for this copy of the app.</p>
+
+      <h2>1. Install prerequisites</h2>
+      <p>Use a 64-bit glibc-based desktop Linux distribution with Python 3.10 or newer. The commands below are for Ubuntu 22.04+ or Debian 12+ on x86-64. ARM support depends on the Python wheels available for your system.</p>
+      <pre><code>sudo apt update
+sudo apt install python3 python3-venv fontconfig fonts-dejavu-core libegl1 libgl1 \
+  libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+  libxcb-render-util0 libxcb-xkb1 libxcb-xinerama0</code></pre>
+      <p>For other distributions, see <a href="https://doc.qt.io/qtforpython-6/overviews/qtdoc-linux-requirements.html">Qt’s Linux system library requirements</a>.</p>
+
+      <h2>2. Extract and install</h2>
+      <p>Download the package from <a href="index.html#downloads">Downloads</a>. Open a terminal in the folder containing the download, extract it, and run the installer as your normal user.</p>
+      <pre><code>tar -xzf FileConversionTool-1.4.0-linux-source.tar.gz
+cd FileConversionTool-1.4.0-linux-source
+python3 install.py</code></pre>
+      <p>Keep the extracted folder in the location you want to use. Run the installer again if you move it, so the application menu entries point to the new location.</p>
+
+      <h2>3. Open the app</h2>
+      <p>Find <strong>File Conversion Tool</strong> and <strong>File Conversion Tool PDF Editor</strong> in your application menu. To start them from a terminal, run the corresponding command from the extracted directory.</p>
+      <pre><code>./.venv-linux/bin/python run_gui.py
+./.venv-linux/bin/python run_pdfeditor.py
+./.venv-linux/bin/python run_cli.py --help</code></pre>
+
+      <h2>Optional conversion tools</h2>
+      <ul>
+        <li>Install LibreOffice Writer, Calc, and Impress for more Office conversion paths.</li>
+        <li>Use your distribution’s FFmpeg package if the bundled Python dependency lacks a codec you need.</li>
+        <li>For a physical scanner, save each side with a Linux scanning app and import those images into ID card copy.</li>
+      </ul>
+      <p>To unregister the menu entries, run <code>python3 install.py --uninstall</code> from the extracted folder.</p>
+    </article>
+  </main>
+</body>
+</html>
