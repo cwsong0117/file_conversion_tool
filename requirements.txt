@@ -27,5 +27,5 @@ EbookLib>=0.18
 striprtf>=0.0.26
 odfpy>=1.4
 
-# Build
-pyinstaller>=6.6
+# Windows installer build
+pyinstaller>=6.6; sys_platform == "win32"

@@ -414,7 +414,10 @@ class CardSlot(QFrame):
         buttons = QHBoxLayout()
         buttons.setSpacing(6)
         buttons.addWidget(self.choose_btn)
-        buttons.addWidget(self.scan_btn)
+        if os.name == "nt":
+            buttons.addWidget(self.scan_btn)
+        else:
+            self.scan_btn.hide()
         buttons.addStretch(1)
         for b in (self.left_btn, self.right_btn, self.crop_btn, self.clear_btn):
             buttons.addWidget(b)

@@ -14,6 +14,7 @@ import io
 import logging
 import math
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -426,7 +427,7 @@ _WM_RGB = {"red": (200, 25, 35), "gray": (55, 55, 62), "blue": (18, 62, 175)}
 
 
 def date_label(day: datetime.date | None = None) -> str:
-    """'25 Nov 2026' - English month names whatever the Windows language is."""
+    """'25 Nov 2026' with English month names regardless of the system language."""
     day = day or datetime.date.today()
     return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
 
@@ -448,6 +449,13 @@ def make_watermark(text: str, add_date: bool = True, strength: str = "normal", c
 
 @functools.lru_cache(maxsize=32)
 def _watermark_font(size: int, script: str):
+    if sys.platform.startswith("linux"):
+        path, index = _watermark_linux_face(script)
+        if path:
+            try:
+                return ImageFont.truetype(path, size, index=index)
+            except OSError:
+                pass
     fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
     names = {
         "hangul": ("malgunbd.ttf", "msyhbd.ttc"),
@@ -465,6 +473,16 @@ def _watermark_font(size: int, script: str):
         except OSError:
             continue
     return ImageFont.load_default(size)
+
+
+@functools.lru_cache(maxsize=4)
+def _watermark_linux_face(script: str) -> tuple[str, int]:
+    from ..core.fontconfig import fontconfig_output
+
+    language = {"hangul": "ko", "kana": "ja", "cjk": "zh-cn"}.get(script, "en")
+    match = fontconfig_output("fc-match", "%{file}\t%{index}", f"sans-serif:style=Bold:lang={language}")
+    file, _, index = match.partition("\t")
+    return file, int(index) & 0xFFFF if index.isdecimal() else 0
 
 
 def _script_of(label: str) -> str:

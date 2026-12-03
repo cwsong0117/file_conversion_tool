@@ -22,6 +22,18 @@ GLYPHS = {
     "chevron_up": "", "settings": "", "check": "", "info": "", "folder": "",
     "export": "",
 }
+FALLBACK = {
+    "select": "↖", "edit": "✎", "text": "T", "image": "▧", "sign": "✍",
+    "whiteout": "□", "rect": "▭", "ellipse": "○", "arrow": "↗", "ink": "∿",
+    "highlight": "▨", "underline": "U̲", "strikeout": "S̶", "note": "▤", "link": "∞",
+    "redact": "■", "hand": "✋", "undo": "↶", "redo": "↷", "open": "↥", "save": "↓",
+    "print": "▣", "search": "⌕", "zoom_in": "+", "zoom_out": "−", "fit_page": "↕",
+    "fit_width": "↔", "rotate_right": "↻", "rotate_left": "↺", "delete": "×", "copy": "▥",
+    "paste": "▣", "cut": "✂", "layers": "▱", "bold": "B", "italic": "I",
+    "align_left": "≔", "align_center": "≡", "align_right": "≕", "page": "▯", "add": "+",
+    "pages": "▦", "more": "…", "lock": "⚿", "close": "×", "chevron_down": "⌄",
+    "chevron_up": "⌃", "settings": "⚙", "check": "✓", "info": "ⓘ", "folder": "▱", "export": "↗",
+}
 DRAWN = {"line"}
 
 
@@ -39,11 +51,11 @@ def pixmap(name: str, color: str, size: int = 18, scale: float = 2.0) -> QPixmap
         p.drawLine(QPointF(px * 0.2, px * 0.8), QPointF(px * 0.8, px * 0.2))
     else:
         family = glyph_family()
-        font = QFont(family or "Segoe UI Symbol")
+        font = QFont(family) if family else QFont()
         font.setPixelSize(int(px * 0.78))
         p.setFont(font)
         p.setPen(QColor(color))
-        p.drawText(QRectF(0, 0, px, px), Qt.AlignCenter, GLYPHS.get(name, "?") if family else name[:1].upper())
+        p.drawText(QRectF(0, 0, px, px), Qt.AlignCenter, (GLYPHS if family else FALLBACK).get(name, "?"))
     p.end()
     pm.setDevicePixelRatio(scale)
     return pm

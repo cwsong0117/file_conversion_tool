@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tempfile
 from pathlib import Path
 
@@ -77,7 +78,7 @@ def system_prefers_dark() -> bool:
 
 
 QSS = """
-* {{ font-family: "Segoe UI", "Segoe UI Variable", Arial; }}
+{font_rule}
 QWidget {{ color: {text}; }}
 QMainWindow, QDialog {{ background: {bg}; }}
 QWidget#Central {{ background: {bg}; }}
@@ -223,6 +224,12 @@ QListWidget#CategoryList::item {{ padding: 7px 10px; border-radius: 7px; margin:
 QListWidget#CategoryList::item:selected {{ background: {primary_soft}; color: {primary}; font-weight: 600; }}
 QListWidget#CategoryList::item:hover:!selected {{ background: {hover}; }}
 QWidget#ChipArea {{ background: transparent; }}
+
+/* combine PDFs */
+QListWidget#MergeList {{ background: {surface}; border: 1px solid {border}; border-radius: 10px; outline: none; padding: 4px; }}
+QListWidget#MergeList::item {{ padding: 6px 8px; border-radius: 7px; margin: 1px 0; }}
+QListWidget#MergeList::item:selected {{ background: {primary_soft}; color: {text}; }}
+QListWidget#MergeList::item:hover:!selected {{ background: {hover}; }}
 QLabel#PickerEmpty {{ color: {muted}; }}
 
 QTableWidget {{ background: {surface}; border: 1px solid {border}; border-radius: 10px; gridline-color: {border}; selection-background-color: {primary_soft}; selection-color: {text}; }}
@@ -345,7 +352,8 @@ def apply_theme(app: QApplication, mode: str = "system") -> str:
         pal.setColor(QPalette.Disabled, role, QColor(c["muted"]))
     app.setPalette(pal)
     images = _indicator_images(c, "dark" if dark else "light")
-    app.setStyleSheet(QSS.format(**c, **images))
+    font_rule = '* { font-family: "Segoe UI", "Segoe UI Variable", Arial; }' if sys.platform == "win32" else ""
+    app.setStyleSheet(QSS.format(font_rule=font_rule, **c, **images))
     return "dark" if dark else "light"
 
 

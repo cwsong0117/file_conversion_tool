@@ -36,6 +36,97 @@ def open_pdf(path: Path):
     return doc
 
 
+# ---------------------------------------------------------------------- combining PDFs
+def pdf_info(path: Path, password: str | None = None) -> tuple[int, bool]:
+    """(pages, protected) of a PDF. ``pages`` is -1 while a protected file has no correct password."""
+    import pymupdf
+
+    try:
+        doc = pymupdf.open(str(path), filetype="pdf")
+    except Exception as exc:
+        raise ConversionError(f"“{Path(path).name}” could not be opened. It may be damaged or not a real PDF.", fatal=True) from exc
+    try:
+        if doc.needs_pass and not (password and doc.authenticate(password)):
+            return -1, True
+        return doc.page_count, bool(doc.needs_pass)
+    finally:
+        doc.close()
+
+
+def _outline_levels(entries: list[list]) -> list[list]:
+    """Make a bookmark list acceptable to PyMuPDF: start at level 1 and never skip a level."""
+    fixed, previous = [], 0
+    for level, title, page in entries:
+        level = max(1, min(int(level), previous + 1))
+        fixed.append([level, str(title or "Untitled"), page])
+        previous = level
+    return fixed
+
+
+def merge_pdf_files(
+    paths: list[Path],
+    out: Path,
+    ctx: JobContext,
+    *,
+    passwords: list[str | None] | None = None,
+    titles: list[str] | None = None,
+    bookmark_each_file: bool = True,
+) -> int:
+    """Join ``paths`` into ``out`` in order and return the number of pages written.
+
+    Each file keeps its links, comments, form fields and bookmarks (moved to their new page numbers).
+    With ``bookmark_each_file`` every file also gets a bookmark with its name, holding its own bookmarks.
+    Protected files are opened with ``passwords[i]``; the combined PDF has no password.
+    """
+    import pymupdf
+
+    from ..core.formats import split_name
+
+    result = pymupdf.open()
+    toc: list[list] = []
+    try:
+        for i, path in enumerate(paths):
+            ctx.check()
+            ctx.progress(i / (len(paths) + 1), f"Adding {path.name}")
+            try:
+                src = pymupdf.open(str(path), filetype="pdf")
+            except Exception as exc:
+                raise ConversionError(f"“{path.name}” could not be opened. It may be damaged or not a real PDF.", fatal=True) from exc
+            try:
+                if src.needs_pass:
+                    password = passwords[i] if passwords and i < len(passwords) else None
+                    if not password:
+                        raise ConversionError(f"“{path.name}” is password-protected. Enter its password to combine it.", fatal=True)
+                    if not src.authenticate(password):
+                        raise ConversionError(f"The password for “{path.name}” is not right.", fatal=True)
+                if src.page_count == 0:
+                    ctx.warn(f"“{path.name}” has no pages and was skipped.")
+                    continue
+                start = result.page_count
+                own = src.get_toc(simple=True)
+                result.insert_pdf(src, links=True, annots=True, widgets=True)
+                shift = 1 if bookmark_each_file else 0
+                if bookmark_each_file:
+                    title = titles[i] if titles and i < len(titles) else split_name(path)[0]
+                    toc.append([1, title, start + 1])
+                for level, text, page in own:
+                    toc.append([level + shift, text, page + start if page > 0 else -1])
+            finally:
+                src.close()
+        if result.page_count == 0:
+            raise ConversionError("These PDFs have no pages.", fatal=True)
+        ctx.check()
+        if toc:
+            result.set_toc(_outline_levels(toc), collapse=1 if bookmark_each_file else 0)
+            if bookmark_each_file:
+                result.set_pagemode("UseOutlines")
+        ctx.progress(len(paths) / (len(paths) + 1), "Saving")
+        result.save(str(out), garbage=3, deflate=True)
+        return result.page_count
+    finally:
+        result.close()
+
+
 def _pages(doc, ctx: JobContext) -> list[int]:
     return parse_page_range(ctx.options.pdf_page_range, doc.page_count)
 

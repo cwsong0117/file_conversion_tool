@@ -4,6 +4,8 @@ File Conversion Tool converts files between more than 80 formats — images, PDF
 Excel, PowerPoint, eBooks, data files, audio, video, archives and fonts. Everything runs
 **on your own computer**: no file is ever uploaded to the internet.
 
+It can also **combine several PDFs into one** (section 1).
+
 The installation also contains the **PDF Editor** — a separate program for changing the
 text of a PDF, adding pictures and signatures, filling in forms and organising pages
 (see section 3).
@@ -29,6 +31,24 @@ saved as `name (1).ext` instead.
 ### Combine images into one PDF
 When two or more images are set to **PDF**, tick **Combine all images into one PDF**. The
 images are placed in list order into a single file named `<first image>_combined.pdf`.
+
+### Combine PDFs into one PDF
+Click **Combine PDFs** at the top of the window. (When the list already holds two or more
+PDFs, the link **Combine the PDFs in this list into one PDF…** under the list opens it with
+those files.)
+
+1. **Add PDFs…** or drop PDF files onto the list. A password-protected PDF asks for its
+   password once; the combined PDF has no password.
+2. Put the files in order: drag them, or select one and use **Move up**, **Move down** or
+   **Sort by name**. The files are joined from top to bottom.
+3. **Add a bookmark for each file** (on by default) gives the new PDF a bookmark with each
+   file's name. Bookmarks the files already had are kept and moved to their new pages.
+4. Check **Save as** (suggested: `<first file>_combined.pdf` next to the first file;
+   **Browse…** to choose another name or folder) and click **Combine**.
+
+Links, comments and form fields are kept. When it is done, **Open** or **Show in folder**.
+To change pages afterwards (remove, turn, reorder single pages), open the result in the
+PDF Editor.
 
 ### Files that produce several outputs
 Converting a multi-page PDF or presentation to images (PNG, JPG…) or a workbook with
@@ -218,6 +238,8 @@ The program folder also contains `fct-cli.exe` for scripts and batch jobs:
 ```
 fct-cli convert photo.jpg --to pdf
 fct-cli convert "C:\Scans\*.png" --to pdf --merge --out C:\Converted
+fct-cli convert part1.pdf part2.pdf part3.pdf --to pdf --merge   (combine PDFs, in this order)
+fct-cli convert "C:\Docs\*.pdf" --to pdf --merge --password secret --no-bookmarks
 fct-cli convert movie.mkv --to mp4 --resolution 720
 fct-cli formats docx          (what can a DOCX become?)
 fct-cli info                  (which engines are available)

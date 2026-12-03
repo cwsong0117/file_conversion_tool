@@ -3,6 +3,7 @@
 Examples:
     fct-cli convert photo.jpg --to pdf
     fct-cli convert *.png --to pdf --merge --out C:\\Converted
+    fct-cli convert part1.pdf part2.pdf part3.pdf --to pdf --merge
     fct-cli convert video.mkv --to mp4 --resolution 720
     fct-cli formats docx
     fct-cli info
@@ -36,7 +37,8 @@ def _setup_console() -> None:
 def _expand(patterns: list[str]) -> list[Path]:
     files: list[Path] = []
     for pattern in patterns:
-        matches = glob.glob(pattern) if any(ch in pattern for ch in "*?[") else [pattern]
+        # sorted, so "--merge *.pdf" combines the files in name order
+        matches = sorted(glob.glob(pattern), key=str.lower) if any(ch in pattern for ch in "*?[") else [pattern]
         for m in matches:
             p = Path(m)
             if p.is_dir():
@@ -92,8 +94,29 @@ def cmd_convert(args) -> int:
 
     if args.merge:
         images = [f for f in files if (detect_format(f) or "") in FORMATS and FORMATS[detect_format(f)].category == "image"]
-        if target != "pdf" or len(images) < 2:
-            print("--merge needs at least two images and --to pdf", file=sys.stderr)
+        pdfs = [f for f in files if detect_format(f) == "pdf"]
+        if target != "pdf":
+            print("--merge needs --to pdf", file=sys.stderr)
+            return 2
+        if images and pdfs:
+            print("--merge combines either images or PDF files, not both at once", file=sys.stderr)
+            return 2
+        if len(pdfs) >= 2:
+            try:
+                result = engine.merge_pdfs(
+                    pdfs, output_dir=out_dir, options=options, progress=progress_printer("merge"),
+                    passwords=[args.password] * len(pdfs) if args.password else None,
+                    bookmark_each_file=not args.no_bookmarks,
+                )
+                print(f"OK   {len(pdfs)} PDFs -> {result.outputs[0]}")
+                for warning in result.warnings:
+                    print(f"     note: {warning}")
+            except (ConversionError, ConversionCancelled) as exc:
+                print(f"FAIL merge: {exc}")
+                return 1
+            return 0
+        if len(images) < 2:
+            print("--merge needs at least two images or two PDF files, and --to pdf", file=sys.stderr)
             return 2
         try:
             result = engine.merge_images_to_pdf(images, output_dir=out_dir, options=options, progress=progress_printer("merge"))
@@ -235,7 +258,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("files", nargs="+", help="files, folders or wildcards")
     c.add_argument("--to", required=True, help="target format, e.g. pdf, docx, png, mp3")
     c.add_argument("--out", help="output folder (default: next to each file)")
-    c.add_argument("--merge", action="store_true", help="combine several images into one PDF")
+    c.add_argument("--merge", action="store_true", help="combine several images, or several PDF files, into one PDF (in the order given)")
+    c.add_argument("--password", help="password for protected PDFs when combining them with --merge")
+    c.add_argument("--no-bookmarks", dest="no_bookmarks", action="store_true", help="with --merge of PDFs: no bookmark for each file")
     c.add_argument("--overwrite", action="store_true", help="replace existing output files")
     c.add_argument("--quality", type=int, help="image quality 1-100")
     c.add_argument("--dpi", type=int, help="resolution for PDF -> image")

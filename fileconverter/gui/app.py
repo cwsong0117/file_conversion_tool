@@ -93,19 +93,21 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(APP_ID)
-    font = QFont("Segoe UI", 9)
-    app.setFont(font)
+    if sys.platform == "win32":
+        app.setFont(QFont("Segoe UI", 9))
+    elif sys.platform.startswith("linux"):
+        app.setDesktopFileName("com.fileconversiontool.converter")
 
     from .icons import app_icon
     from .single_instance import SingleInstance
 
     app.setWindowIcon(app_icon())
     single = SingleInstance()
-    if screenshot is None and not single.is_primary():
-        if single.send(files):
-            return 0
     if screenshot is None:
-        single.listen()
+        if single.is_primary():
+            single.listen()
+        elif single.send(files):
+            return 0
 
     from ..core.options import Options
     from ..core.paths import settings_file

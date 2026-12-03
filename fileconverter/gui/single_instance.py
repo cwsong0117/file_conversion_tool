@@ -9,10 +9,11 @@ import logging
 import sys
 import time
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QLockFile, QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from .. import APP_ID
+from ..core.paths import data_dir
 
 log = logging.getLogger("fileconverter")
 ERROR_ALREADY_EXISTS = 183
@@ -33,10 +34,15 @@ class SingleInstance(QObject):
         super().__init__()
         self.name = _server_name()
         self._mutex = None
+        self._lock: QLockFile | None = None
         self._server: QLocalServer | None = None
 
     def is_primary(self) -> bool:
-        """True if no other instance is running (uses a named mutex to avoid start-up races)."""
+        """Claim primary status before opening the local server."""
+        if sys.platform.startswith("linux"):
+            self._lock = QLockFile(str(data_dir() / "converter.lock"))
+            self._lock.setStaleLockTime(0)
+            return self._lock.tryLock(0)
         if sys.platform != "win32":
             return True
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

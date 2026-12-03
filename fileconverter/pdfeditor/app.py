@@ -50,7 +50,10 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     app.setOrganizationName("FileConversionTool")
-    app.setFont(QFont("Segoe UI", 9))
+    if sys.platform == "win32":
+        app.setFont(QFont("Segoe UI", 9))
+    elif sys.platform.startswith("linux"):
+        app.setDesktopFileName("com.fileconversiontool.pdfeditor")
 
     from ..gui.theme import apply_theme
     from ..gui.ui_settings import UiSettings

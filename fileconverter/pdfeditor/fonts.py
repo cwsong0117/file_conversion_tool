@@ -1,7 +1,7 @@
 """System font index: maps family/style names (and PDF font names) to installed font files.
 
 Edited and new text is written with real installed fonts so it can be embedded in the PDF.
-Fonts are found through the Windows font registry (fast, no file parsing).
+The index uses the Windows font registry or Fontconfig on Linux.
 """
 
 from __future__ import annotations
@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from ..core.fontconfig import fontconfig_output
+
 log = logging.getLogger("fileconverter")
 
 FONT_DIR = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
@@ -24,6 +26,13 @@ FONT_EXTS = {".ttf", ".ttc", ".otf"}
 # Used when a character is missing from the chosen font (Korean, Chinese, Japanese, symbols...).
 FALLBACK_FAMILIES = ["Segoe UI", "Malgun Gothic", "Microsoft YaHei", "Yu Gothic", "Microsoft JhengHei",
                      "Nirmala UI", "Leelawadee UI", "Segoe UI Symbol", "Segoe UI Emoji", "Arial Unicode MS", "Arial"]
+LINUX_FALLBACK_FAMILIES = ["Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Sans CJK SC", "Noto Sans",
+                           "Noto Sans Arabic", "Noto Sans Devanagari", "DejaVu Sans", "Liberation Sans"]
+LINUX_SUBSTITUTES = {
+    "arial": ("Liberation Sans", "DejaVu Sans"),
+    "timesnewroman": ("Liberation Serif", "DejaVu Serif"),
+    "couriernew": ("Liberation Mono", "DejaVu Sans Mono"),
+}
 
 # Families offered first in the font picker (if installed).
 PREFERRED_FAMILIES = ["Arial", "Calibri", "Cambria", "Times New Roman", "Georgia", "Verdana", "Tahoma",
@@ -107,10 +116,25 @@ class FontIndex:
                                 idx.add_registry_name(name, str(path))
                 except OSError:
                     continue
-        if not idx.faces and FONT_DIR.is_dir():  # last resort: guess from file names
-            for f in FONT_DIR.iterdir():
-                if f.suffix.lower() in FONT_EXTS:
-                    idx.add(f.stem, False, False, str(f))
+            if not idx.faces and FONT_DIR.is_dir():  # last resort: guess from file names
+                for f in FONT_DIR.iterdir():
+                    if f.suffix.lower() in FONT_EXTS:
+                        idx.add(f.stem, False, False, str(f))
+        elif sys.platform.startswith("linux"):
+            records = fontconfig_output("fc-list", "%{family[0]}\t%{weight}\t%{slant}\t%{index}\t%{file}\n")
+            for record in records.splitlines():
+                fields = record.split("\t", 4)
+                if len(fields) != 5:
+                    continue
+                family, weight, slant, index, path = fields
+                # The PDF libraries read the first face from a font collection.
+                if index != "0" or Path(path).suffix.lower() not in FONT_EXTS:
+                    continue
+                try:
+                    bold, italic = int(weight) >= 180, int(slant) != 0
+                except ValueError:
+                    continue
+                idx.add(family, bold, italic, path)
         log.info("font index: %d families", len(idx.faces))
         return idx
 
@@ -141,14 +165,15 @@ class FontIndex:
         return preferred + rest
 
     def default_family(self) -> str:
-        for f in ("Arial", "Segoe UI", "Calibri", "Tahoma"):
+        for f in ("Arial", "Segoe UI", "Calibri", "Tahoma", "Liberation Sans", "DejaVu Sans", "Noto Sans"):
             if self.has(f):
                 return self.canonical(f) or f
         return self.families()[0] if self.faces else "Arial"
 
     def fallback_faces(self, bold: bool, italic: bool) -> list[FontFace]:
         out = []
-        for fam in FALLBACK_FAMILIES:
+        families = LINUX_FALLBACK_FAMILIES if sys.platform.startswith("linux") else FALLBACK_FAMILIES
+        for fam in families:
             face = self.face(fam, bold, italic)
             if face:
                 out.append(face)
@@ -172,9 +197,11 @@ class FontIndex:
             key = _norm(cand)
             if key in self.faces:
                 return self.display[key], bold, italic
-            alias = ALIASES.get(key)
-            if alias and self.has(alias):
-                return self.canonical(alias) or alias, bold, italic
+            alias = ALIASES.get(key, cand)
+            substitutes = LINUX_SUBSTITUTES.get(_norm(alias), ()) if sys.platform.startswith("linux") else ()
+            for family in (alias, *substitutes):
+                if self.has(family):
+                    return self.canonical(family) or family, bold, italic
         # unknown font: choose by character set and by serif / monospace flags
         if _has_hangul(sample) and self.has("Malgun Gothic"):
             return self.canonical("Malgun Gothic") or "Malgun Gothic", bold, italic
@@ -182,10 +209,14 @@ class FontIndex:
             for fam in ("Microsoft YaHei", "Yu Gothic", "SimSun"):
                 if self.has(fam):
                     return self.canonical(fam) or fam, bold, italic
-        if flags & 8 and self.has("Courier New"):
-            return "Courier New", bold, italic
-        if flags & 4 and self.has("Times New Roman"):
-            return "Times New Roman", bold, italic
+        if flags & 8:
+            for family in ("Courier New", "Liberation Mono", "DejaVu Sans Mono"):
+                if self.has(family):
+                    return family, bold, italic
+        if flags & 4:
+            for family in ("Times New Roman", "Liberation Serif", "DejaVu Serif"):
+                if self.has(family):
+                    return family, bold, italic
         return self.default_family(), bold, italic
 
 

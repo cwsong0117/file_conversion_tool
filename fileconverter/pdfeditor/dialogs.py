@@ -35,7 +35,8 @@ from ..core.paths import data_dir
 from .panels import ColorButton
 
 SCRIPT_FONTS = ["Segoe Script", "Ink Free", "Lucida Handwriting", "Brush Script MT", "Freestyle Script", "Mistral",
-                "Segoe Print", "Gabriola", "Kristen ITC", "Bradley Hand ITC", "Edwardian Script ITC", "Vladimir Script"]
+                "Segoe Print", "Gabriola", "Kristen ITC", "Bradley Hand ITC", "Edwardian Script ITC", "Vladimir Script",
+                "Dancing Script", "Caveat", "Comic Neue", "URW Chancery L", "Z003"]
 SIGNATURE_COLORS = {"Black": "#111111", "Blue": "#1D3E9E", "Red": "#B91C1C"}
 
 
@@ -226,7 +227,7 @@ class SignatureDialog(QDialog):
         self.font_list = QListWidget()
         self.font_list.setIconSize(QSize(420, 56))
         families = set(QFontDatabase.families())
-        self.script_fonts = [f for f in SCRIPT_FONTS if f in families] or ["Segoe UI"]
+        self.script_fonts = [f for f in SCRIPT_FONTS if f in families] or [QFont().defaultFamily()]
         tl_.addWidget(self.name)
         tl_.addWidget(self.font_list, 1)
         self.tabs.addTab(typed, "Type")

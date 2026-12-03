@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QScrollArea,
+    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -79,6 +80,27 @@ class FileItem:
     warnings: list[str] = field(default_factory=list)
 
 
+class _ElidedLabel(QLabel):
+    """A one-line label that ends in "…" when it is too narrow, instead of being cut off mid-word."""
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self._full = text
+        self.setToolTip(text)
+
+    def sizeHint(self) -> QSize:
+        return QSize(self.fontMetrics().horizontalAdvance(self._full) + 2, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        shown = self.fontMetrics().elidedText(self._full, Qt.ElideRight, self.width())
+        if shown != self.text():
+            self.setText(shown)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, options: Options, ui: UiSettings):
         super().__init__()
@@ -99,6 +121,8 @@ class MainWindow(QMainWindow):
         self.batch_item_ids: list[int] = []
         self.global_target: str | None = None
         self._last_dir = ""
+        self._header_compact = False
+        self._labelled_width: int | None = None
 
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(ui.concurrency)
@@ -129,6 +153,7 @@ class MainWindow(QMainWindow):
         header = QFrame()
         header.setObjectName("Header")
         h = QHBoxLayout(header)
+        self.header_layout = h
         h.setContentsMargins(20, 12, 14, 12)
         logo = QLabel()
         logo.setPixmap(app_icon().pixmap(QSize(36, 36)))
@@ -136,7 +161,8 @@ class MainWindow(QMainWindow):
         titles.setSpacing(0)
         title = QLabel(APP_NAME)
         title.setObjectName("AppTitle")
-        subtitle = QLabel("Convert images, documents, spreadsheets, audio, video and more — privately, on your PC")
+        self.title_label = title
+        subtitle = _ElidedLabel("Convert images, documents, spreadsheets, audio, video and more — privately, on your PC")
         subtitle.setObjectName("AppSubtitle")
         titles.addWidget(title)
         titles.addWidget(subtitle)
@@ -148,6 +174,8 @@ class MainWindow(QMainWindow):
         self.idcard_btn.clicked.connect(self.show_idcard)
         self.pdfedit_btn = self._header_button("PDF Editor", "pdfedit", "Edit text, add pictures and signatures, annotate and organise the pages of a PDF")
         self.pdfedit_btn.clicked.connect(self.show_pdf_editor)
+        self.mergepdf_btn = self._header_button("Combine PDFs", "combine", "Join several PDF files into one, in the order you choose")
+        self.mergepdf_btn.clicked.connect(lambda: self.show_combine_pdfs())
         self.formats_btn = self._header_button("Formats", "list", "See every supported conversion")
         self.formats_btn.clicked.connect(self.show_formats)
         self.settings_btn = self._header_button("Settings", "settings", "Quality, page size, video and other options")
@@ -162,7 +190,7 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction(f"About {APP_NAME}", self.show_about)
         self.more_btn.setMenu(menu)
-        for w in (self.pdfedit_btn, self.idcard_btn, self.formats_btn, self.settings_btn, self.more_btn):
+        for w in (self.pdfedit_btn, self.mergepdf_btn, self.idcard_btn, self.formats_btn, self.settings_btn, self.more_btn):
             h.addWidget(w)
         root.addWidget(header)
 
@@ -236,7 +264,17 @@ class MainWindow(QMainWindow):
         self.merge_check = QCheckBox("Combine all images into one PDF (in list order)")
         self.merge_check.setChecked(self.ui.merge_images)
         self.merge_check.setToolTip("When several images are set to PDF, put them all in a single PDF file")
-        b.addWidget(self.merge_check)
+        self.combine_hint = QPushButton("Combine the PDFs in this list into one PDF…")
+        self.combine_hint.setObjectName("Ghost")
+        self.combine_hint.setToolTip("Open Combine PDFs with these PDF files, in list order")
+        self.combine_hint.setCursor(Qt.PointingHandCursor)
+        self.combine_hint.clicked.connect(lambda: self.show_combine_pdfs())
+        extras = QHBoxLayout()
+        extras.setContentsMargins(0, 0, 0, 0)
+        extras.addWidget(self.merge_check)
+        extras.addStretch(1)
+        extras.addWidget(self.combine_hint)
+        b.addLayout(extras)
         root.addWidget(body, 1)
 
         # bottom bar
@@ -285,13 +323,39 @@ class MainWindow(QMainWindow):
         btn = QPushButton(f" {text}")
         btn.setObjectName("Ghost")
         btn.setToolTip(tip)
+        btn.setAccessibleName(text)
+        btn.setProperty("label", text)
+        btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)  # the subtitle gives way, not the labels
         btn.setProperty("glyph", glyph)
         btn.setCursor(Qt.PointingHandCursor)
         return btn
 
+    def _header_buttons(self) -> tuple[QPushButton, ...]:
+        return (self.pdfedit_btn, self.mergepdf_btn, self.idcard_btn, self.formats_btn, self.settings_btn)
+
+    def _fit_header(self) -> None:
+        """Show the header buttons as icons only (names in their tooltips) when the window is too narrow for their labels."""
+        buttons = self._header_buttons()
+        if self._labelled_width is None:
+            if self._header_compact:
+                return
+            self._labelled_width = sum(b.sizeHint().width() for b in buttons) + self.more_btn.sizeHint().width()
+        m = self.header_layout.contentsMargins()
+        needed = (m.left() + m.right() + 44 + self.title_label.sizeHint().width() + 120
+                  + self._labelled_width + self.header_layout.spacing() * (len(buttons) + 4))
+        compact = self.width() < needed
+        if compact != self._header_compact:
+            self._header_compact = compact
+            for b in buttons:
+                b.setText("" if compact else f" {b.property('label')}")
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_header()
+
     def _refresh_icons(self) -> None:
         c = colors()
-        for btn in (self.pdfedit_btn, self.idcard_btn, self.formats_btn, self.settings_btn):
+        for btn in self._header_buttons():
             btn.setIcon(glyph_icon(btn.property("glyph"), c["text"], 15))
         self.more_btn.setIcon(glyph_icon("more", c["text"], 15))
         self.drop_zone.refresh_icons()
@@ -436,6 +500,7 @@ class MainWindow(QMainWindow):
         for w in (self.list_header, self.scroll, self.options_bar):
             w.setVisible(has_items)
         self.merge_check.setVisible(has_items and sum(1 for i in self.items.values() if i.src_fmt and FORMATS[i.src_fmt].category == "image") >= 2)
+        self.combine_hint.setVisible(len(self._pdf_paths()) >= 2)
         n = len(self.items)
         self.count_label.setText(f"Files ({n})")
         union: list[str] = []
@@ -792,8 +857,19 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self, APP_NAME,
                 "The PDF Editor could not be started.\n\nTry reinstalling the program, "
-                "or run PDFEditor.exe from its installation folder.",
+                "or open File Conversion Tool PDF Editor from your application menu.",
             )
+
+    def _pdf_paths(self) -> list[Path]:
+        return [self.items[i].path for i in self.order if self.items[i].src_fmt == "pdf"]
+
+    def show_combine_pdfs(self, paths: list[Path] | None = None) -> None:
+        """Open Combine PDFs, starting with the PDFs in the list (in list order) unless ``paths`` is given."""
+        from .combine_dialog import CombinePdfDialog
+
+        start = paths if paths is not None else self._pdf_paths()
+        folder = self._last_dir or (str(start[0].parent) if start else "")
+        CombinePdfDialog(self, folder, start, self.options).exec()
 
     def show_idcard(self) -> None:
         from .idcard_dialog import IdCardDialog

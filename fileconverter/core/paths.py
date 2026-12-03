@@ -25,13 +25,20 @@ def asset_path(name: str) -> Path:
     return resource_dir() / "assets" / name
 
 
+def xdg_home(variable: str, default: str) -> Path:
+    path = Path(os.environ.get(variable, ""))
+    return path if path.is_absolute() else Path.home() / default
+
+
 def data_dir() -> Path:
     override = os.environ.get("FCT_DATA_DIR")  # used by tests to keep real settings untouched
     if override:
         path = Path(override)
-    else:
+    elif sys.platform == "win32":
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
         path = Path(base) / APP_ID
+    else:
+        path = xdg_home("XDG_CONFIG_HOME", ".config") / APP_ID
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -40,9 +47,11 @@ def log_dir() -> Path:
     override = os.environ.get("FCT_DATA_DIR")
     if override:
         path = Path(override) / "logs"
-    else:
+    elif sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         path = Path(base) / APP_ID / "logs"
+    else:
+        path = xdg_home("XDG_STATE_HOME", ".local/state") / APP_ID / "logs"
     path.mkdir(parents=True, exist_ok=True)
     return path
 

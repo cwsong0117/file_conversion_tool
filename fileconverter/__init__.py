@@ -2,4 +2,4 @@
 
 APP_NAME = "File Conversion Tool"
 APP_ID = "FileConversionTool"
-__version__ = "1.4.0"
+__version__ = "1.5.0"

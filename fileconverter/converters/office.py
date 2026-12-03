@@ -20,8 +20,10 @@ import sys
 import tempfile
 import threading
 import time
-import winreg
 from pathlib import Path
+
+if sys.platform == "win32":
+    import winreg
 
 from ..core.errors import ConversionCancelled, ConversionError
 from ..core.registry import Converter, JobContext
@@ -689,7 +691,7 @@ def find_soffice() -> str | None:
                     pass
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")):
             candidates.append(os.path.join(base, "LibreOffice", "program", "soffice.exe"))
-    which = shutil.which("soffice")
+    which = shutil.which("soffice") or shutil.which("libreoffice")
     if which:
         candidates.append(which)
     for c in candidates:

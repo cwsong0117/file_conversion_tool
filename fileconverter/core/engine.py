@@ -179,6 +179,69 @@ def merge_images_to_pdf(
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def merge_pdfs(
+    sources: list[str | Path],
+    *,
+    output_dir: str | Path | None = None,
+    output_name: str | None = None,
+    output_path: str | Path | None = None,
+    options: Options | None = None,
+    progress: ProgressCallback | None = None,
+    cancel_event: threading.Event | None = None,
+    passwords: list[str | None] | None = None,
+    bookmark_each_file: bool = True,
+) -> ConversionResult:
+    """Join several PDF files into one, in the order given.
+
+    The result goes to ``output_path`` when given (replacing that file: the user chose it in a
+    save dialog), otherwise to ``output_dir/output_name.pdf`` (default: "<first file>_combined.pdf"
+    next to the first file) under a free name.
+    """
+    _ensure_converters_loaded()
+    from ..converters.pdf import merge_pdf_files
+
+    options = options or Options()
+    paths = [Path(p) for p in sources]
+    if len(paths) < 2:
+        raise ConversionError("Choose at least two PDF files to combine.")
+    missing = [p for p in paths if not p.is_file()]
+    if missing:
+        raise ConversionError(f"File not found: {missing[0].name}")
+    ctx = JobContext(options, progress, cancel_event, source_path=paths[0])
+    started = time.monotonic()
+    tmp = Path(tempfile.mkdtemp(prefix="fct_"))
+    try:
+        out = tmp / f"{TEMP_STEM}.pdf"
+        pages = merge_pdf_files(paths, out, ctx, passwords=passwords, bookmark_each_file=bookmark_each_file)
+        _validate_outputs([out])
+        ctx.check()
+        if output_path:
+            target = Path(output_path)
+            if target.suffix.lower() != ".pdf":
+                target = target.with_name(target.name + ".pdf")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists() and any(target.resolve() == p.resolve() for p in paths):
+                raise ConversionError("Choose a new name for the combined PDF: it cannot replace one of the files being combined.")
+            _move(out, target)
+            finals = [target]
+        else:
+            out_dir = Path(output_dir) if output_dir else paths[0].parent
+            stem = output_name or (split_name(paths[0])[0] + "_combined")
+            finals = _move_outputs([out], stem, out_dir, "pdf", options)
+        ctx.progress(1.0, "Done")
+        route = f"{len(paths)} PDFs → 1 PDF, {pages} page{'s' if pages != 1 else ''} (Built-in)"
+        return ConversionResult(finals, route, list(ctx.warnings), time.monotonic() - started)
+    except ConversionCancelled:
+        raise
+    except ConversionError:
+        raise
+    except Exception as exc:
+        log.exception("PDF merge failed")
+        raise ConversionFailed(friendly_error(exc), traceback.format_exc()) from exc
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def _run_routes(
     routes: list[Route],
     inputs: list[Path],

@@ -32,6 +32,7 @@ GLYPHS = {
     "open": "",
     "idcard": "",
     "pdfedit": "\ue70f",
+    "combine": "\ue81e",
 }
 
 
@@ -47,7 +48,8 @@ def glyph_family() -> str | None:
 _FALLBACK = {"add": "+", "close": "✕", "settings": "⚙", "folder": "\U0001F4C1", "folder_open": "\U0001F4C2",
              "upload": "⇪", "info": "i", "list": "☰", "check": "✓", "error": "!", "warning": "!",
              "chevron_down": "▾", "arrow": "→", "refresh": "↻", "delete": "✕", "file": "\U0001F4C4",
-             "more": "…", "open": "↗", "idcard": "▭", "pdfedit": "✎"}
+             "more": "…", "open": "↗", "idcard": "▭", "pdfedit": "✎",
+             "combine": "\u2295"}
 
 
 def glyph_icon(name: str, color: str, size: int = 16) -> QIcon:

@@ -67,7 +67,7 @@ class SettingsDialog(QDialog):
 
         # ---- general ----------------------------------------------------------
         page, f = _form()
-        self.theme = _combo([("Follow Windows", "system"), ("Light", "light"), ("Dark", "dark")], ui.theme)
+        self.theme = _combo([("Follow system", "system"), ("Light", "light"), ("Dark", "dark")], ui.theme)
         f.addRow("Theme", self.theme)
         self.concurrency = QSpinBox()
         self.concurrency.setRange(1, 8)

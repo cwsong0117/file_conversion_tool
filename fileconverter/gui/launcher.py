@@ -16,14 +16,17 @@ log = logging.getLogger(__name__)
 def pdf_editor_command() -> list[str] | None:
     """Command line that starts the PDF Editor, or None when it is not available."""
     if is_frozen():
-        exe = Path(sys.executable).parent / "PDFEditor.exe"
+        exe = Path(sys.executable).parent / ("PDFEditor.exe" if sys.platform == "win32" else "PDFEditor")
         return [str(exe)] if exe.is_file() else None
     script = Path(__file__).resolve().parents[2] / "run_pdfeditor.py"
     if not script.is_file():
         return None
     python = Path(sys.executable)
-    windowed = python.with_name("pythonw.exe")
-    return [str(windowed if windowed.is_file() else python), str(script)]
+    if sys.platform == "win32":
+        windowed = python.with_name("pythonw.exe")
+        if windowed.is_file():
+            python = windowed
+    return [str(python), str(script)]
 
 
 def launch_pdf_editor(path: str | os.PathLike | None = None) -> bool:
