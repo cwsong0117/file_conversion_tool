@@ -25,6 +25,16 @@ val hasProductionIds = adMobAppId.matches(Regex("ca-app-pub-\\d{16}~\\d{10}")) &
     adMobBannerId.matches(Regex("ca-app-pub-\\d{16}/\\d{10}")) &&
     adMobBannerId.substringBefore('/') == adMobPublisher && adMobPublisher != testAdPublisher
 
+// WEBSITE_ADDRESS (gradle.properties) is the website the Play edition reads its sponsor message, privacy
+// policy and ad-report page from; a -P value for one of the three URLs overrides that page.
+val websiteAddress = providers.gradleProperty("WEBSITE_ADDRESS").orElse("").get().trim()
+    .removePrefix("https://").removePrefix("http://").trimEnd('/')
+val websitePages = linkedMapOf(
+    "SPONSOR_CONFIG_URL" to "sponsor.json",
+    "PRIVACY_POLICY_URL" to "privacy.html",
+    "AD_REPORT_URL" to "report-ad.html",
+)
+
 android {
     namespace = "com.fileconversiontool.app"
     compileSdk = 36
@@ -57,8 +67,9 @@ android {
         }
         create("play") {
             dimension = "distribution"
-            for (key in listOf("SPONSOR_CONFIG_URL", "PRIVACY_POLICY_URL", "AD_REPORT_URL")) {
+            for ((key, page) in websitePages) {
                 val value = providers.gradleProperty(key).orElse("").get().trim()
+                    .ifEmpty { if (websiteAddress.isEmpty()) "" else "https://$websiteAddress/$page" }
                 buildConfigField("String", key, value.asBuildConfigString())
             }
         }

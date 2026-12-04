@@ -30,6 +30,16 @@ For static Sites hosting, run `node website/build.mjs --hosted --output <staging
 
 Keep each public binary release linked to its corresponding source and license when publishing under the project’s AGPLv3 license.
 
+## Pages the mobile apps use
+
+The Google Play and App Store editions read three files from this site once its address is set as
+`WEBSITE_ADDRESS` in the apps (see the [marketplace release guide](../docs/MARKETPLACE_RELEASE.md#build-settings)):
+
+* `privacy.html`: the privacy policy, also linked from every page's footer. Review it before publishing.
+* `report-ad.html`: tells people how to report an inappropriate ad (by e-mail).
+* `sponsor.json`: the direct sponsor message. It ships turned off (`"enabled": false`). Change it and
+  upload the site again to put up a new sponsor; the apps pick it up the next time the home screen opens.
+
 ## AdMob developer website
 
 For the mobile apps, copy your account’s `app-ads.txt` entry from AdMob to `website/src/app-ads.txt`. The site build copies that file to the root of the deployed site. Use the same public website in the Google Play developer website field and the App Store marketing URL. Confirm that `/app-ads.txt` opens without a sign-in so Google can verify it. [AdMob verification instructions](https://support.google.com/admob/answer/9363762)

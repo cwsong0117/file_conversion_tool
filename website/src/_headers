@@ -3,3 +3,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# The apps read this file to decide which sponsor message to show: always serve the latest copy
+/sponsor.json
+  Cache-Control: no-cache

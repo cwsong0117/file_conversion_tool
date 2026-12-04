@@ -19,33 +19,38 @@ AdMob pays for eligible ad activity. Installs and test ads create no ad revenue.
 
 ## Build settings
 
-Use a public HTTPS privacy policy URL. Set an HTTPS ad report URL that lets users submit a report about an inappropriate ad. An optional HTTPS sponsor configuration URL enables the direct banner.
+The website in [website/](../website/README.md) already has the three pages the apps need: `privacy.html` (privacy policy), `report-ad.html` (how to report an ad) and `sponsor.json` (the direct sponsor message, off until you turn it on). Once the site is online, put its address in **one setting per app**, without `https://`:
+
+- **Android:** `WEBSITE_ADDRESS=example.com` in [android/gradle.properties](../android/gradle.properties)
+- **iOS:** `WEBSITE_ADDRESS = example.com` in [ReleaseSettings.xcconfig](../ios/ReleaseSettings.xcconfig)
+
+The apps then use `https://<address>/privacy.html`, `/report-ad.html` and `/sponsor.json`. Without an address they show no banner at all. Review the privacy policy before you publish: it describes what the apps and Google's ad SDK do, and gives the contact e-mail.
 
 | Setting | Value |
 | --- | --- |
+| `WEBSITE_ADDRESS` | Your website, without `https://`; sets the three URLs below |
 | `ADMOB_APP_ID` | App ID from AdMob for this platform |
 | `ADMOB_BANNER_ID` | Banner ad unit ID from AdMob for this platform |
-| `PRIVACY_POLICY_URL` | Public privacy policy |
-| `AD_REPORT_URL` | Ad reporting page for network ads |
-| `SPONSOR_CONFIG_URL` | Optional direct sponsor JSON endpoint |
+| `PRIVACY_POLICY_URL` | Public privacy policy (only to use a page other than `privacy.html`) |
+| `AD_REPORT_URL` | Ad reporting page (only to use a page other than `report-ad.html`) |
+| `SPONSOR_CONFIG_URL` | Direct sponsor JSON (only to use a file other than `sponsor.json`) |
 
 - **iOS.** Enter these values in [ReleaseSettings.xcconfig](../ios/ReleaseSettings.xcconfig). Write a full URL as `https:$(URL_SLASH)$(URL_SLASH)example.com/privacy` so Xcode preserves both slashes. On a Mac, open `ios/FileConverter.xcodeproj` with Xcode 26 or later and the iOS 26 SDK or later. Resolve the Google Mobile Ads and User Messaging Platform packages, choose your signing team, and archive for App Store Connect. The bundle ID is `com.fileconversiontool.app` and the deployment target is iOS 17 or later. [Apple SDK requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a)
-- **Android.** Supply the values as Gradle properties for the `play` flavor. From `android/`, run `.\gradlew.bat bundlePlayRelease` with your `android/keystore.properties` upload signing setup. For example, use `-PADMOB_APP_ID=… -PADMOB_BANNER_ID=… -PPRIVACY_POLICY_URL=https://example.com/privacy -PAD_REPORT_URL=https://example.com/report-ad`. The Google Play app ID is `com.fileconversiontool.app` and the release targets API 36. Use `.\gradlew.bat assembleOfflineRelease` for the direct-download edition. [Play signing](https://support.google.com/googleplay/android-developer/answer/9842756) · [Target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878)
+- **Android.** Supply the values as Gradle properties for the `play` flavor. From `android/`, run `.\gradlew.bat bundlePlayRelease` with your `android/keystore.properties` upload signing setup. For example, use `-PADMOB_APP_ID=… -PADMOB_BANNER_ID=…`; the website pages come from `WEBSITE_ADDRESS` in `gradle.properties` (or pass `-PWEBSITE_ADDRESS=example.com`). The Google Play app ID is `com.fileconversiontool.app` and the release targets API 36. Use `.\gradlew.bat assembleOfflineRelease` for the direct-download edition. [Play signing](https://support.google.com/googleplay/android-developer/answer/9842756) · [Target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878)
 
 ## Update a direct sponsor remotely
 
-Publish the sponsor JSON at the configured HTTPS address. Use the hosting dashboard to change the label, destination, or reporting page without releasing an app update. Keep publishing access private. Set `enabled` to `false` to remove the sponsor. Eligible AdMob traffic can then use the banner slot. Changes take effect when the app fetches the updated configuration, subject to hosting caches.
+The sponsor message lives in [website/src/sponsor.json](../website/src/sponsor.json). To put up a new one, change the file, then rebuild and upload the website (`node website/build.mjs`), or edit `sponsor.json` directly in your web host's dashboard. No app update is needed: the apps read the file each time the home screen opens. The site serves it with `Cache-Control: no-cache` (see `website/src/_headers`) so changes show up right away. Keep publishing access private. Set `enabled` to `false` to remove the sponsor; eligible AdMob traffic can then use the banner slot.
 
 ```json
 {
   "enabled": true,
-  "label": "Example Sponsor",
-  "url": "https://sponsor.example/offer",
-  "reportUrl": "https://publisher.example/report-ad"
+  "label": "Example Sponsor – 10% off printing",
+  "url": "https://sponsor.example/offer"
 }
 ```
 
-Keep the label short and both links on HTTPS. The banner request carries no file contents, filenames, scans, or ID images. Include ordinary request logs, SDK data use, and linked advertiser pages in the privacy policy. Manage automated ads using AdMob's built-in blocking controls and review center. A hosting dashboard is sufficient for changing a single direct banner. [AdMob Ad Review Center](https://support.google.com/admob/answer/3500242)
+The label is plain text of up to 90 characters, shown under the word "Sponsored"; tapping it opens `url`, which must start with `https://`. The banner's **Report ad** button opens the site's `report-ad.html` unless you add a `"reportUrl"` with another HTTPS address. The banner request carries no file contents, filenames, scans, or ID images. Include ordinary request logs, SDK data use, and linked advertiser pages in the privacy policy. Manage automated ads using AdMob's built-in blocking controls and review center. A hosting dashboard is sufficient for changing a single direct banner. [AdMob Ad Review Center](https://support.google.com/admob/answer/3500242)
 
 ## Test and submit
 
