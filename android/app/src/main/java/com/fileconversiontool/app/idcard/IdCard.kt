@@ -111,6 +111,14 @@ object IdCard {
         return page
     }
 
+    /** One side on its own ("Save as: Separate"): just the card, rounded and watermarked as on the page; big photos are made smaller. */
+    fun renderCard(card: Bitmap, o: Options, maxSide: Int = 2400): Bitmap {
+        val scale = min(1f, maxSide.toFloat() / max(card.width, card.height))
+        val w = (card.width * scale).roundToInt().coerceAtLeast(1)
+        val h = (card.height * scale).roundToInt().coerceAtLeast(1)
+        return rounded(card, w, h, if (o.rounded) CORNER / ID1_H * min(w, h) else 0f, o.watermark)
+    }
+
     fun writePdf(cards: List<Bitmap>, o: Options, out: OutputStream) {
         val (size, placements) = plan(cards, o)
         val writer = JpegPdfWriter(out)

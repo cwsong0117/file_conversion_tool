@@ -13,13 +13,13 @@ The editions share the package name `com.fileconversiontool.app`. Android instal
 time and requires matching app signing certificates for an update. See the [marketplace release
 guide](../docs/MARKETPLACE_RELEASE.md) for Play Console, signing, sponsor and payout setup.
 
-Signed APK: `release/FileConverter-1.4.0.apk` (about 11 MB, Android 10 or newer). It installs over
+Signed APK: `release/FileConverter-1.6.0.apk` (about 11 MB, Android 10 or newer). It installs over
 any earlier version as an update. Earlier APKs are kept in `release/`; what changed in each version
 is listed at the end of this file.
 
 ## Install on your phone
 
-1. Get `FileConverter-1.4.0.apk` from the release you trust and verify its SHA-256 against the
+1. Get `FileConverter-1.6.0.apk` from the release you trust and verify its SHA-256 against the
    accompanying `.sha256` file before copying it to your phone.
 2. Open the APK from Files. If Android asks for *Install unknown apps* permission, allow it for
    Files to complete this installation. You can turn the permission off afterward.
@@ -36,9 +36,9 @@ so Android treats it as an update and keeps your settings. (A different key woul
 | **Convert files** | Pictures: JPG, PNG, WebP, HEIC, AVIF, GIF, BMP → JPG / PNG / WebP / PDF. PDF → JPG / PNG (one file per page), Word, Excel or text. Word (.docx) and PowerPoint (.pptx) → PDF or text. Excel (.xlsx) → PDF or CSV. CSV → Excel, JSON or PDF; JSON → CSV. Text → PDF. Audio and video → M4A, WAV or MP4 (using the phone's hardware codecs). Pick several files, choose a target for each (or one for all), convert, then open or share the result. |
 | **Photos to PDF** | Several pictures become one PDF, one picture per page. JPEG photos are embedded without recompression. |
 | **Combine PDFs** | Several PDF files become one PDF. Pick them (long-press the first file in the picker, then tap the others), put them in order with the up / down arrows, and tap **Combine**. Each file gets a bookmark with its name (switch off with *Add a bookmark for each file*); bookmarks, links, comments and form fields the files already had are kept. A protected PDF asks for its password once; the combined PDF has no password (add one with *Edit a PDF* → ⋮ → *Password…*). Saved as `<first file>_combined.pdf` in `Download/File Conversion Tool`. |
-| **ID card copy** | Front and back on one A4 / US Letter page at real size (85.6 × 54 mm), saved as PDF or JPG. Take the photos with the camera (automatic edge detection) or choose them from the gallery (the card is found automatically; drag the corner handles to fine-tune). Rotate buttons fix sideways cards. |
+| **ID card copy** | Front and back on one A4 / US Letter page at real size (85.6 × 54 mm), saved as PDF or JPG. Or choose *Save as* → **Separate**: the front and the back become two JPG pictures (`… - front.jpg`, `… - back.jpg` in `Pictures/File Conversion Tool`), each with just the straightened card, for forms that ask for each side on its own. Take the photos with the camera (automatic edge detection) or choose them from the gallery (the card is found automatically; drag the corner handles to fine-tune). Rotate buttons fix sideways cards. |
 | **Watermark** (ID card copy, optional) | Prints a line of text diagonally and repeatedly across both card pictures, for example *For rental application only · 25 Nov 2026*, so a soft copy that is sent to someone can't be reused for anything else. Choose the text (or tap a suggestion), whether to add today's date, the strength (light / normal / strong) and the color (red / gray / blue). The page preview shows it live. It is drawn into the pixels of the saved PDF or JPG, so it can't be switched off afterwards; the blank page around the cards stays clean. |
-| **Scan to PDF** | Google's document scanner: camera, automatic cropping, filters, multi-page PDF. |
+| **Scan to PDF** | Google's document scanner: camera, automatic cropping, filters. Scan one sheet or many: *Scan more* adds the next sheet, the arrows change the order, and the pages are saved as **one PDF** or as **a separate PDF for each page**. |
 | **Share into the app** | Use Android's *Share* from Gallery, Files or WhatsApp and choose **File Converter**. |
 | **Edit a PDF** | See *PDF editor* below. Open from the home screen, from a PDF in *Recent files*, or with *Open with* → **Edit PDF (File Converter)** in Files, e-mail or a messenger. |
 | **Light / dark theme** | *Settings* (the gear on the home screen) → *Appearance* → **System** (follows the phone's dark theme setting), **Light** or **Dark**. PDF pages themselves stay white. On Android 10 and 11 the launch screen follows the phone's setting. |
@@ -149,16 +149,16 @@ installed after uninstalling the old one (its saved settings are lost).
 ```powershell
 .\gradlew.bat testOfflineDebugUnitTest          # conversion, PDF editor and theme JVM tests
 .\gradlew.bat testPlayDebugUnitTest             # same JVM tests plus sponsor validation checks
-.\gradlew.bat connectedOfflineDebugAndroidTest  # conversion, Combine PDFs and editor checks on a running emulator or phone
+.\gradlew.bat connectedOfflineDebugAndroidTest  # conversion, Combine PDFs, Scan to PDF and editor checks on a running emulator or phone
 .\gradlew.bat lintOfflineDebug lintPlayDebug    # static checks for both editions
 ```
 
 The editor's gesture tests use Compose UI testing; Espresso 3.7.0 or newer is required on Android 16+.
-For 1.4.0, 67 JVM tests (69 for the Play edition) and 78 emulator tests passed on an Android 17 emulator, and lint found
+For 1.6.0, 67 JVM tests (70 for the Play edition) and 86 emulator tests passed on an Android 17 emulator, and lint found
 no errors in either edition and nothing that needs a newer Android than the minimum (10).
 
 The emulator tests run every converter and re-open each result with an independent reader
-(PdfRenderer, BitmapFactory, MediaExtractor), render the ID page and check card positions in pixels,
+(PdfRenderer, BitmapFactory, MediaExtractor), render the ID page and check card positions in pixels (and the separate front and back pictures),
 and test card detection with tilted, rotated, white-on-dark and striped cards. Uninstall a
 release-signed copy of the app from the test device first (different signature). The tests uninstall the
 app when they finish, so **never run them on a phone that has your real copy installed** (and when a phone and an
@@ -175,9 +175,9 @@ app/src/main/java/com/fileconversiontool/app/
              DocxText, MediaConvert (Media3 Transformer + MediaCodec WAV), Output (MediaStore saving),
              OfficeFiles (reads .docx/.xlsx/.pptx, writes .docx/.xlsx/.csv), DocumentPdf (lays them out as
              PDF pages), DocumentImport (turns another kind of file into a PDF), PdfMerge (Combine PDFs)
-  idcard/    IdCard (page layout, PDF/JPG, Perspective corner warp), CardDetector (automatic card finding),
+  idcard/    IdCard (page layout, PDF/JPG, one side as its own picture, Perspective corner warp), CardDetector (automatic card finding),
              Watermark (text printed into the card pictures)
-  ui/        Compose screens: Home, Convert, Combine, IdCard, CornerEditor, Settings; Google scanner wrapper
+  ui/        Compose screens: Home, Convert, Combine, Scan, IdCard, CornerEditor, Settings; Google scanner wrapper
   pdfedit/   PDF editor:
              pure Kotlin    Geometry, EditObject, ObjectOps, EditorModel (pages, objects, undo), TextLines
              saving         PdfComposer (order of work), PageAssembly (page tools), Forms, TextRemover,
@@ -187,7 +187,8 @@ app/src/main/java/com/fileconversiontool/app/
                             PdfExport
              screens        PdfEditorViewModel, PdfEditorScreen, PagesScreen, PageCanvas (gestures), EditorBars,
                             EditorDialogs, MoreDialogs, ImageStore, SignatureImages, PrintSupport
-  AppViewModel.kt, CombineViewModel.kt (the Combine PDFs list), MainActivity.kt
+  AppViewModel.kt, CombineViewModel.kt (the Combine PDFs list), ScanViewModel.kt (scanned pages waiting to be
+  saved), MainActivity.kt
 ```
 
 **How the editor saves:** pages are first rearranged (removed pages are taken out of the file, not just hidden), then
@@ -209,6 +210,13 @@ comments painted into the pages and draws form values itself.
 
 ## Version history
 
+- **1.6.0** (versionCode 8) – **ID card copy** can save the front and the back as **two separate JPG pictures**
+  (*Save as* → *Separate*), each with just the straightened card and the watermark if it is on. The preview then shows
+  both pictures, the *Saved* box lists each file with its own *Open*, and *Share* sends both.
+- **1.5.0** (versionCode 7) – **Scan to PDF** takes as many sheets as you like: after each scan the pages appear in a
+  list where *Scan more* adds the next sheet, the arrows change the order and the bin removes a page. Save them as
+  **one PDF** or as **a separate PDF for each page**. Pages you leave unsaved wait for you (the Home card shows how
+  many). Scanned pages go into the PDF without being compressed a second time, on the page size chosen in Settings.
 - **1.4.0** (versionCode 6) – **Combine PDFs** on the home screen: join several PDF files into one, in the order you
   choose, with a bookmark for each file; protected PDFs are unlocked with their password. New `play` edition for Google
   Play: free tools with an optional direct sponsor or AdMob banner on Home (the `offline` APK has no ads and no internet

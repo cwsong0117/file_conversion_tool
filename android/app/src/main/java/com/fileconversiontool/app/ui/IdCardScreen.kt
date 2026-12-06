@@ -52,6 +52,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -63,6 +64,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -81,10 +84,11 @@ fun IdCardScreen(
     onPickPhoto: (IdSide) -> Unit,
     onEditCorners: (IdSide) -> Unit,
     onOpen: (SavedFile) -> Unit,
-    onShare: (SavedFile) -> Unit,
+    onShare: (List<SavedFile>) -> Unit,
 ) {
     val s = vm.settings
     val hasCard = vm.front.card != null || vm.back.card != null
+    val separate = s.idOutput == "separate"
     Scaffold(
         modifier = Modifier.imePadding(),   // keep the text field (and the Save button) above the keyboard
         containerColor = MaterialTheme.colorScheme.background,
@@ -99,7 +103,13 @@ fun IdCardScreen(
             Surface(tonalElevation = 3.dp, shadowElevation = 8.dp) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) {
                     Button(onClick = vm::saveIdCard, enabled = hasCard && !vm.idBusy && !vm.watermarkEmpty, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (s.idOutput == "pdf") "Save page as PDF" else "Save page as JPG")
+                        Text(
+                            when {
+                                separate -> if (vm.front.card != null && vm.back.card != null) "Save 2 pictures" else "Save picture"
+                                s.idOutput == "pdf" -> "Save page as PDF"
+                                else -> "Save page as JPG"
+                            },
+                        )
                     }
                 }
             }
@@ -127,33 +137,46 @@ fun IdCardScreen(
             SideCard(vm, vm.front, onScanSide, onPickPhoto, onEditCorners)
             SideCard(vm, vm.back, onScanSide, onPickPhoto, onEditCorners)
 
-            vm.idPreview?.let { page ->
-                Text("Page preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Image(
-                        bitmap = page.asImageBitmap(),
-                        contentDescription = "Preview of the saved page",
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .aspectRatio(page.width.toFloat() / page.height)
-                            .background(Color.White)
-                            .border(1.dp, MaterialTheme.colorScheme.outline),
-                        contentScale = ContentScale.Fit,
-                    )
+            if (vm.idPreview.isNotEmpty()) {
+                Text(if (separate) "Preview" else "Page preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                for (picture in vm.idPreview) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Image(
+                            bitmap = picture.asImageBitmap(),
+                            contentDescription = if (separate) "Preview of a saved picture" else "Preview of the saved page",
+                            modifier = Modifier
+                                .fillMaxWidth(0.7f)
+                                .aspectRatio(picture.width.toFloat() / picture.height)
+                                .background(Color.White)
+                                .border(1.dp, MaterialTheme.colorScheme.outline),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
                 }
             }
 
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp)) {
-                    Choice("Page", listOf("a4" to "A4", "letter" to "US Letter"), s.idPage) { vm.updateSettings(vm.settings.copy(idPage = it)) }
-                    Choice("Card size", listOf("actual" to "Actual size", "large" to "Large"), s.idCardSize) { vm.updateSettings(vm.settings.copy(idCardSize = it)) }
-                    Choice("Save as", listOf("pdf" to "PDF", "jpg" to "JPG picture"), s.idOutput) { vm.updateSettings(vm.settings.copy(idOutput = it)) }
+                    if (!separate) {   // separate pictures have no page
+                        Choice("Page", listOf("a4" to "A4", "letter" to "US Letter"), s.idPage) { vm.updateSettings(vm.settings.copy(idPage = it)) }
+                        Choice("Card size", listOf("actual" to "Actual size", "large" to "Large"), s.idCardSize) { vm.updateSettings(vm.settings.copy(idCardSize = it)) }
+                    }
+                    // short labels: three segments share one row on a phone
+                    Choice("Save as", listOf("pdf" to "PDF", "jpg" to "JPG", "separate" to "Separate"), s.idOutput) { vm.updateSettings(vm.settings.copy(idOutput = it)) }
+                    if (separate) {
+                        Text(
+                            "The front and the back are saved as two JPG pictures, each with just the card.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
             WatermarkCard(vm)
 
-            vm.idSaved?.let { saved ->
+            if (vm.idSaved.isNotEmpty()) {
+                val saved = vm.idSaved
                 Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -161,16 +184,18 @@ fun IdCardScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Saved", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         }
-                        Text(saved.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(saved.location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onOpen(saved) }) { Text("Open") }
-                            OutlinedButton(onClick = { onShare(saved) }) {
-                                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Share")
+                        for (file in saved) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(file.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { onOpen(file) }, modifier = Modifier.semantics { contentDescription = "Open ${file.name}" }) { Text("Open") }
                             }
+                        }
+                        Text(saved[0].location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { onShare(saved) }) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Share")
                         }
                     }
                 }

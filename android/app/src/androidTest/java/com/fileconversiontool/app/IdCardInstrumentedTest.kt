@@ -113,6 +113,17 @@ class IdCardInstrumentedTest {
         file.delete()
     }
 
+    @Test fun aSideSavedOnItsOwnIsJustTheCardWithRoundedCorners() {
+        val picture = IdCard.renderCard(card(1011, 638), IdCard.Options())
+        assertEquals("the card's own size, no page around it", 1011 to 638, picture.width to picture.height)
+        assertTrue("body blue, was ${hex(picture.getPixel(505, 400))}", near(picture.getPixel(505, 400), blue))
+        assertTrue("top stripe red, was ${hex(picture.getPixel(505, 40))}", near(picture.getPixel(505, 40), red))
+        assertEquals("outside the rounded corner is white", Color.WHITE, picture.getPixel(2, 2))
+        val big = IdCard.renderCard(card(3000, 1892), IdCard.Options())
+        assertTrue("a big photo is made smaller, was ${big.width} x ${big.height}", big.width <= 2400 && big.height <= 2400)
+        assertEquals("but keeps its shape", 3000f / 1892f, big.width.toFloat() / big.height, 0.01f)
+    }
+
     @Test fun cornersAreStraightenedFromATiltedPhoto() {
         val source = card(856, 540)
         val photo = Bitmap.createBitmap(2000, 1500, Bitmap.Config.ARGB_8888)
@@ -318,6 +329,13 @@ class IdCardInstrumentedTest {
         val plain = render(IdCard.Options())
         val marked = render(IdCard.Options(watermark = mark))
         assertMarkedOnlyOnTheCards(plain, marked, cardRects(cards, 72f / 25.4f))
+    }
+
+    @Test fun watermarkIsOnASideSavedOnItsOwnToo() {
+        val plain = IdCard.renderCard(paleCard(), IdCard.Options())
+        val marked = IdCard.renderCard(paleCard(), IdCard.Options(watermark = mark))
+        val share = changedShare(plain, marked)
+        assertTrue("the mark must be visible but leave the card readable, share was $share", share in 0.03f..0.40f)
     }
 
     @Test fun strengthAndColorFollowTheChoices() {

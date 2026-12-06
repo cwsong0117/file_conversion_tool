@@ -53,6 +53,8 @@ fun HomeScreen(
     onConvert: () -> Unit,
     onIdCard: () -> Unit,
     onScanDocument: () -> Unit,
+    /** Scanned pages waiting on the Scan to PDF screen (not saved yet). */
+    scanPagesWaiting: Int,
     onPhotosToPdf: () -> Unit,
     onCombinePdfs: () -> Unit,
     onSettings: () -> Unit,
@@ -106,7 +108,12 @@ fun HomeScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FeatureCard(Icons.Filled.Badge, "ID card copy", "Front and back on one page", Modifier.weight(1f), onClick = onIdCard)
-                    FeatureCard(Icons.Filled.DocumentScanner, "Scan to PDF", "Scan paper documents", Modifier.weight(1f), onClick = onScanDocument)
+                    val scanSubtitle = when (scanPagesWaiting) {
+                        0 -> "One or more paper pages"
+                        1 -> "1 page not saved yet"
+                        else -> "$scanPagesWaiting pages not saved yet"
+                    }
+                    FeatureCard(Icons.Filled.DocumentScanner, "Scan to PDF", scanSubtitle, Modifier.weight(1f), onClick = onScanDocument)
                 }
             }
             item {

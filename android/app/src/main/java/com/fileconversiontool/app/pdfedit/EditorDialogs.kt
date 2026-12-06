@@ -235,7 +235,7 @@ fun SavedDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (name.endsWith(".pdf", ignoreCase = true)) "PDF saved" else "Saved") },
+        title = { Text(if (!name.endsWith(".pdf", ignoreCase = true)) "Saved" else if (count > 1) "PDFs saved" else "PDF saved") },
         text = { Text(if (count > 1) "$count files, starting with $name\nin $location" else "$name\nin $location") },
         confirmButton = {
             Row {

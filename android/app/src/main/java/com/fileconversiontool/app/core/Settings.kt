@@ -8,7 +8,7 @@ data class AppSettings(
     val pdfDpi: Int = 150,            // PDF -> images
     val idPage: String = "a4",        // ID card copy: a4 | letter
     val idCardSize: String = "actual",// actual | large
-    val idOutput: String = "pdf",     // pdf | jpg
+    val idOutput: String = "pdf",     // pdf | jpg | separate (front and back as their own JPGs)
     val wmEnabled: Boolean = false,   // ID card copy: print a watermark over the card pictures
     val wmText: String = "For verification only",
     val wmDate: Boolean = true,       // add the date the copy is saved
@@ -29,7 +29,7 @@ object SettingsStore {
             pdfDpi = p.getInt("pdfDpi", d.pdfDpi).coerceIn(72, 600),
             idPage = p.getString("idPage", d.idPage).takeIf { it in setOf("a4", "letter") } ?: d.idPage,
             idCardSize = p.getString("idCardSize", d.idCardSize).takeIf { it in setOf("actual", "large") } ?: d.idCardSize,
-            idOutput = p.getString("idOutput", d.idOutput).takeIf { it in setOf("pdf", "jpg") } ?: d.idOutput,
+            idOutput = p.getString("idOutput", d.idOutput).takeIf { it in setOf("pdf", "jpg", "separate") } ?: d.idOutput,
             wmEnabled = p.getBoolean("wmEnabled", d.wmEnabled),
             wmText = p.getString("wmText", d.wmText)?.take(60) ?: d.wmText,
             wmDate = p.getBoolean("wmDate", d.wmDate),

@@ -39,7 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Screen { HOME, CONVERT, IDCARD, SETTINGS, PDF_EDITOR, COMBINE }
+enum class Screen { HOME, CONVERT, IDCARD, SETTINGS, PDF_EDITOR, COMBINE, SCAN }
 enum class Status { READY, WAITING, RUNNING, DONE, FAILED, CANCELLED, UNSUPPORTED }
 
 class ConvertItem(val input: InputFile, val id: Long) {
@@ -81,8 +81,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val front = IdSide("Front")
     val back = IdSide("Back")
     var idBusy by mutableStateOf(false)
-    var idPreview by mutableStateOf<Bitmap?>(null)
-    var idSaved by mutableStateOf<SavedFile?>(null)
+    var idPreview by mutableStateOf<List<Bitmap>>(emptyList())
+    var idSaved by mutableStateOf<List<SavedFile>>(emptyList())
     private var previewJob: Job? = null
 
     init {
@@ -95,7 +95,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateSettings(s: AppSettings) {
         val old = settings
-        val idChanged = s.idPage != old.idPage || s.idCardSize != old.idCardSize || s.wmEnabled != old.wmEnabled ||
+        val idChanged = s.idPage != old.idPage || s.idCardSize != old.idCardSize || s.idOutput != old.idOutput || s.wmEnabled != old.wmEnabled ||
             s.wmText != old.wmText || s.wmDate != old.wmDate || s.wmStrength != old.wmStrength || s.wmColor != old.wmColor
         settings = s
         SettingsStore.save(context, s)
@@ -229,7 +229,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A file saved elsewhere in the app (the PDF editor). */
     fun addRecent(file: SavedFile) = addRecents(listOf(file))
 
-    private fun addRecents(files: List<SavedFile>) {
+    fun addRecents(files: List<SavedFile>) {
         files.forEach { f -> recents.removeAll { it.uri == f.uri } }
         recents.addAll(0, files.take(30))
         while (recents.size > 30) recents.removeAt(recents.lastIndex)
@@ -262,23 +262,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ------------------------------------------------------------------ scan to PDF
-    fun saveScannedPdf(pdf: Uri) {
-        viewModelScope.launch {
-            try {
-                val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.US).format(Date())
-                val saved = withContext(Dispatchers.IO) {
-                    Output.save(context, "Scan $stamp.pdf", "application/pdf") { out ->
-                        context.contentResolver.openInputStream(pdf)?.use { it.copyTo(out) } ?: throw ConversionException("The scan could not be read.")
-                    }
-                }
-                addRecents(listOf(saved))
-                message("Scan saved to ${saved.location}")
-            } catch (e: Throwable) {
-                message(friendly(e))
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ ID card
     /** What to print over the card pictures, or null when the watermark is off (or has nothing to print). */
     private fun idWatermark(): Watermark.Spec? =
@@ -335,7 +318,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         side.card = null
         side.rotation = 0
         side.status = ""
-        idSaved = null
+        idSaved = emptyList()
         refreshIdPreview()
     }
 
@@ -347,7 +330,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     block()
                     side.card = side.base?.let { Perspective.rotate(it, side.rotation) }
                 }
-                idSaved = null
+                idSaved = emptyList()
                 refreshIdPreview()
                 then?.invoke()
             } catch (e: CancellationException) {
@@ -365,32 +348,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         previewJob = viewModelScope.launch {
             delay(60)
             val cards = listOfNotNull(front.card, back.card)
-            idPreview = if (cards.isEmpty()) null else withContext(Dispatchers.Default) { IdCard.renderPage(cards, idOptions(), 90) }
+            val o = idOptions()
+            val separate = settings.idOutput == "separate"
+            idPreview = withContext(Dispatchers.Default) {
+                when {
+                    cards.isEmpty() -> emptyList()
+                    separate -> cards.map { IdCard.renderCard(it, o, maxSide = 600) }   // each picture as it will be saved
+                    else -> listOf(IdCard.renderPage(cards, o, 90))
+                }
+            }
         }
     }
 
     fun saveIdCard() {
-        val cards = listOfNotNull(front.card, back.card)
-        if (cards.isEmpty()) {
+        val sides = listOf(front, back).mapNotNull { side -> side.card?.let { side.label to it } }
+        if (sides.isEmpty()) {
             message("Add a picture of the card first")
             return
         }
+        val cards = sides.map { it.second }
         viewModelScope.launch {
             idBusy = true
             try {
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.US).format(Date())
-                val pdf = settings.idOutput == "pdf"
+                val o = idOptions()
+                val output = settings.idOutput
                 val saved = withContext(Dispatchers.IO) {
-                    if (pdf) {
-                        Output.save(context, "ID card copy $stamp.pdf", "application/pdf") { IdCard.writePdf(cards, idOptions(), it) }
-                    } else {
-                        val page = IdCard.renderPage(cards, idOptions(), 300)
-                        Output.save(context, "ID card copy $stamp.jpg", "image/jpeg") { page.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                    when (output) {
+                        "pdf" -> listOf(Output.save(context, "ID card copy $stamp.pdf", "application/pdf") { IdCard.writePdf(cards, o, it) })
+                        // shortcut: if the back fails to save, the front stays saved; delete it too if that ever confuses anyone
+                        "separate" -> sides.map { (label, card) ->
+                            val picture = IdCard.renderCard(card, o)
+                            Output.save(context, "ID card copy $stamp - ${label.lowercase()}.jpg", "image/jpeg") { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                        }
+                        else -> {
+                            val page = IdCard.renderPage(cards, o, 300)
+                            listOf(Output.save(context, "ID card copy $stamp.jpg", "image/jpeg") { page.compress(Bitmap.CompressFormat.JPEG, 92, it) })
+                        }
                     }
                 }
                 idSaved = saved
-                addRecents(listOf(saved))
-                message("Saved to ${saved.location}")
+                addRecents(saved)
+                message("Saved to ${saved[0].location}")
             } catch (e: Throwable) {
                 message(friendly(e))
             } finally {

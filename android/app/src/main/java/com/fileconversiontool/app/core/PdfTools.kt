@@ -49,7 +49,8 @@ object PdfTools {
     /** JPEG bytes plus pixel size for one page; returns the original file when it needs no changes. */
     private fun pageImage(context: Context, uri: Uri, settings: AppSettings): Triple<ByteArray, Float, Float> {
         val resolver = context.contentResolver
-        val mime = resolver.getType(uri).orEmpty()
+        // file:// pages (scans kept in the app's cache) have no MIME type; jpegInfo below checks the bytes anyway
+        val mime = resolver.getType(uri) ?: if (uri.path.orEmpty().lowercase().let { it.endsWith(".jpg") || it.endsWith(".jpeg") }) "image/jpeg" else ""
         if (mime == "image/jpeg" || mime == "image/jpg") {
             val raw = resolver.openInputStream(uri)?.use { it.readBytes() }
             val info = raw?.let { jpegInfo(it) }

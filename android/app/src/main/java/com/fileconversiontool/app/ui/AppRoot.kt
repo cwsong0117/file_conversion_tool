@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.fileconversiontool.app.AppViewModel
 import com.fileconversiontool.app.CombineViewModel
 import com.fileconversiontool.app.IdSide
+import com.fileconversiontool.app.ScanViewModel
 import com.fileconversiontool.app.Screen
 import com.fileconversiontool.app.core.DocumentImport
 import com.fileconversiontool.app.core.Output
@@ -100,9 +101,17 @@ fun AppRoot(vm: AppViewModel, activity: Activity, openEditor: (Uri) -> Unit) {
         onResult = { pages, _ -> scanSide?.let { side -> pages.firstOrNull()?.let { vm.setIdFromScan(side, it) } } },
         onError = vm::message,
     )
+    // Scan to PDF: every scan adds its pages to the Scan screen, which saves them as one PDF or a PDF per page
+    val scan: ScanViewModel = viewModel()
+    LaunchedEffect(Unit) { scan.messages.collect { snackbar.showSnackbar(it) } }
     val scanDocument = rememberDocumentScanner(
-        pageLimit = 0, wantPdf = true,
-        onResult = { _, pdf -> if (pdf != null) vm.saveScannedPdf(pdf) else vm.message("The scan did not produce a PDF") },
+        pageLimit = 0, wantPdf = false,
+        onResult = { pages, _ ->
+            if (pages.isNotEmpty()) {
+                scan.addPages(pages)
+                vm.screen = Screen.SCAN
+            }
+        },
         onError = vm::message,
     )
 
@@ -115,7 +124,9 @@ fun AppRoot(vm: AppViewModel, activity: Activity, openEditor: (Uri) -> Unit) {
                 vm = vm,
                 onConvert = { vm.screen = Screen.CONVERT },
                 onIdCard = { vm.screen = Screen.IDCARD },
-                onScanDocument = scanDocument,
+                // with pages still waiting, go back to them instead of starting a new scan
+                onScanDocument = { if (scan.pages.isEmpty() && !scan.adding) scanDocument() else vm.screen = Screen.SCAN },
+                scanPagesWaiting = scan.pages.size,
                 onPhotosToPdf = { pickPhotosForPdf.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onCombinePdfs = {
                     vm.screen = Screen.COMBINE
@@ -154,7 +165,7 @@ fun AppRoot(vm: AppViewModel, activity: Activity, openEditor: (Uri) -> Unit) {
                 },
                 onEditCorners = { side -> editing = side },
                 onOpen = open,
-                onShare = { share(listOf(it)) },
+                onShare = share,
             )
             Screen.COMBINE -> CombineScreen(
                 vm = combine,
@@ -163,6 +174,15 @@ fun AppRoot(vm: AppViewModel, activity: Activity, openEditor: (Uri) -> Unit) {
                 onOpen = open,
                 onShare = { share(listOf(it)) },
                 onSaved = vm::addRecent,
+            )
+            Screen.SCAN -> ScanScreen(
+                vm = scan,
+                onBack = closeScreen,
+                onScan = scanDocument,
+                onSave = { scan.save(vm.settings, vm::addRecents) },
+                onOpen = open,
+                onShare = share,
+                onFinished = closeScreen,
             )
             Screen.SETTINGS -> SettingsScreen(
                 vm = vm,
