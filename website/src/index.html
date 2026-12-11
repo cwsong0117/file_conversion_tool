@@ -71,11 +71,11 @@
             <summary>Windows</summary>
             <div class="guide-content">
               <ol>
-                <li>Download the Windows <code>.exe</code> installer when it’s available for this site.</li>
+                <li>Download the Windows <code>.exe</code> installer from Downloads above.</li>
                 <li>Compare the downloaded file’s SHA-256 hash with the value in the version archive.</li>
                 <li>Run the installer and follow the setup prompts. Open File Conversion Tool or PDF Editor from the Start menu.</li>
               </ol>
-              <p>The current Windows installer has no Authenticode signature. Windows may show an unknown-publisher prompt.</p>
+              <p><strong>If Windows shows “Windows protected your PC”:</strong> the installer isn’t signed with a publisher certificate yet, so Windows doesn’t recognize it and lists an unknown publisher. After checking the SHA-256 hash, select <strong>More info</strong>, then <strong>Run anyway</strong>. Don’t turn off Microsoft Defender.</p>
             </div>
           </details>
           <details id="guide-linux">
@@ -97,6 +97,8 @@ python3 install.py</code></pre>
                 <li>Open the APK from Files. If Android asks, allow that app to install apps from this source for this installation.</li>
                 <li>Tap Install. On a device with an existing installation, use the same distribution source for updates.</li>
               </ol>
+              <p><strong>If Google Play Protect warns you:</strong> it checks apps installed from outside Google Play and may not recognize this app’s developer yet. Tap <strong>More details</strong>, then <strong>Install anyway</strong>. Don’t turn off Play Protect.</p>
+              <p><strong>Brazil, Indonesia, Singapore and Thailand:</strong> Android in these countries installs only apps from developers verified with Google. This app’s developer isn’t verified yet, so your phone may not install it.</p>
               <p>Camera document scanning requires Google Play services. Both Android editions include free PDF editing. The Google Play edition can show a small banner on Home. Its store listing is pending.</p>
             </div>
           </details>
