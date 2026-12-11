@@ -48,12 +48,6 @@
     {"platform":"linux","version":"1.5.0","latest":true,"kind":"Source package","action":"Download Linux package","path":"dist/FileConversionTool-1.5.0-linux-source.tar.gz"},
     {"platform":"linux","version":"1.4.0","kind":"Source package","path":"dist/FileConversionTool-1.4.0-linux-source.tar.gz"},
     {"platform":"android","version":"1.6.0","latest":true,"kind":"Signed APK","action":"Download signed APK","path":"android/release/FileConverter-1.6.0.apk"},
-    {"platform":"android","version":"1.5.0","kind":"Signed APK","path":"android/release/FileConverter-1.5.0.apk"},
-    {"platform":"android","version":"1.4.0","kind":"Signed APK","path":"android/release/FileConverter-1.4.0.apk"},
-    {"platform":"android","version":"1.3.0","kind":"Signed APK","path":"android/release/FileConverter-1.3.0.apk"},
-    {"platform":"android","version":"1.2.0","kind":"Signed APK","path":"android/release/FileConverter-1.2.0.apk"},
-    {"platform":"android","version":"1.2.0-beta1","kind":"Preview APK","path":"android/release/FileConverter-1.2.0-beta1.apk"},
-    {"platform":"android","version":"1.1.0","kind":"Signed APK","path":"android/release/FileConverter-1.1.0.apk"},
-    {"platform":"android","version":"1.0.0","kind":"Signed APK","path":"android/release/FileConverter-1.0.0.apk"}
+    {"platform":"android","version":"1.5.0","kind":"Signed APK","path":"android/release/FileConverter-1.5.0.apk"}
   ]
 }
