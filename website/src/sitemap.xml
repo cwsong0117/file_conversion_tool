@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- shortcut: the site address is written by hand here and in robots.txt; change both if the site moves to its own domain. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://file-conversion-tool.pages.dev/</loc></url>
+  <url><loc>https://file-conversion-tool.pages.dev/convert</loc></url>
+  <url><loc>https://file-conversion-tool.pages.dev/linux-guide</loc></url>
+  <url><loc>https://file-conversion-tool.pages.dev/privacy</loc></url>
+  <url><loc>https://file-conversion-tool.pages.dev/report-ad</loc></url>
+</urlset>

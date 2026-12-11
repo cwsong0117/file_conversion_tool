@@ -40,6 +40,10 @@ The Google Play and App Store editions read three files from this site once its 
 * `sponsor.json`: the direct sponsor message. It ships turned off (`"enabled": false`). Change it and
   upload the site again to put up a new sponsor; the apps pick it up the next time the home screen opens.
 
+## Search engines
+
+`robots.txt` and `sitemap.xml` in `src/` contain the live address, `https://file-conversion-tool.pages.dev`. Change both if the site moves to another address, and add new pages to `sitemap.xml`. Cloudflare Pages shows `404.html` for any missing address.
+
 ## AdMob developer website
 
 For the mobile apps, copy your account’s `app-ads.txt` entry from AdMob to `website/src/app-ads.txt`. The site build copies that file to the root of the deployed site. Use the same public website in the Google Play developer website field and the App Store marketing URL. Confirm that `/app-ads.txt` opens without a sign-in so Google can verify it. [AdMob verification instructions](https://support.google.com/admob/answer/9363762)

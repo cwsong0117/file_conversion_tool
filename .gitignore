@@ -17,3 +17,6 @@ tests/matrix_*.json
 
 # the one-off build log written next to the sources
 build_full.log
+
+# Cloudflare upload tool cache (holds the account name, which contains a private email)
+.wrangler/

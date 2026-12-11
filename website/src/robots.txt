@@ -1,0 +1,5 @@
+# shortcut: the site address is written by hand here and in sitemap.xml; change both if the site moves to its own domain.
+User-agent: *
+Disallow:
+
+Sitemap: https://file-conversion-tool.pages.dev/sitemap.xml

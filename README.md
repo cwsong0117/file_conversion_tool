@@ -11,7 +11,7 @@ pick a target format per file (or for all), convert in parallel, open the result
 * iPhone and iPad app: open [ios/FileConverter.xcodeproj](ios/FileConverter.xcodeproj) in Xcode 26 or later
 * [Marketplace release guide](docs/MARKETPLACE_RELEASE.md) for free mobile editions, banner ads, and ad payouts
 * Linux desktop app and installer: [Linux guide](docs/LINUX.md)
-* Website, installation steps, and versions: [download site](website/README.md)
+* Website, installation steps, and versions: [file-conversion-tool.pages.dev](https://file-conversion-tool.pages.dev) ([how the site is built](website/README.md))
 
 ![Main window after a batch conversion](docs/screenshot.png)
 
